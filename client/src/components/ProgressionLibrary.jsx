@@ -66,70 +66,41 @@ function ProgressionLibrary({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="glass rounded-2xl max-w-5xl w-full border border-white/10 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col animate-scale-in">
-        {/* Header */}
-        <div className="p-6 border-b border-white/10">
-          <div className="flex items-center justify-between mb-4">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
+      <div
+        role="dialog"
+        aria-label="Progression Library"
+        className="bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
+      >
+        <div className="p-6 pb-4">
+          <div className="flex items-start justify-between gap-4 mb-5">
             <div>
-              <h2 className="text-2xl font-bold text-white">Progression Library</h2>
-              <p className="text-sm text-gray-400 mt-1">
-                Famous chord progressions from hit songs
-              </p>
+              <h2 className="font-display text-3xl">Progression Library</h2>
+              <p className="text-ink/70 mt-1">Progressions behind well-known songs. Load one to play or edit it.</p>
             </div>
-            <button
-              onClick={onClose}
-              className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-              aria-label="Close"
-            >
-              <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
+            <button onClick={onClose} className="btn w-10 h-10 p-0 shrink-0" aria-label="Close">
+              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
               </svg>
             </button>
           </div>
 
-          {/* Search */}
-          <div className="relative">
-            <svg
-              className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-              />
-            </svg>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by song name, artist, or progression..."
-              className="input pl-10 w-full"
-            />
-          </div>
-        </div>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search by song, artist or chord"
+            aria-label="Search progressions"
+            className="field"
+          />
 
-        {/* Genre Filter */}
-        <div className="px-6 py-4 border-b border-white/10 overflow-x-auto">
-          <div className="flex gap-2">
+          <div className="flex gap-2 mt-4 overflow-x-auto pb-1">
             {genres.map((genre) => (
               <button
                 key={genre}
                 onClick={() => setSelectedGenre(genre)}
-                className={`px-4 py-2 rounded-lg font-medium whitespace-nowrap transition-colors capitalize ${
-                  selectedGenre === genre
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-white/5 text-gray-400 hover:bg-white/10'
-                }`}
+                aria-pressed={selectedGenre === genre}
+                className={`btn px-3 py-1 text-sm whitespace-nowrap capitalize ${selectedGenre === genre ? 'is-on' : ''}`}
               >
                 {genre}
               </button>
@@ -137,40 +108,22 @@ function ProgressionLibrary({ isOpen, onClose }) {
           </div>
         </div>
 
-        {/* Results */}
-        <div className="flex-1 overflow-y-auto p-6">
+        <div className="flex-1 overflow-y-auto px-6 pb-6">
           {filteredProgressions.length === 0 ? (
-            <div className="text-center py-12 text-gray-400">
-              <svg
-                className="w-16 h-16 mx-auto mb-4 opacity-50"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"
-                />
-              </svg>
-              <p>No progressions found</p>
+            <div className="py-12">
+              <h3 className="font-display text-xl mb-1">Nothing matches</h3>
+              <p className="text-ink/70">Try a different search or pick another genre.</p>
             </div>
           ) : (
             <div className="grid md:grid-cols-2 gap-4">
               {filteredProgressions.map((progression) => (
-                <ProgressionCard
-                  key={progression.id}
-                  progression={progression}
-                  onLoad={handleLoadProgression}
-                />
+                <ProgressionCard key={progression.id} progression={progression} onLoad={handleLoadProgression} />
               ))}
             </div>
           )}
         </div>
 
-        {/* Footer */}
-        <div className="p-4 border-t border-white/10 text-center text-sm text-gray-400">
+        <div className="px-6 py-3 border-t-2 border-ink/10 text-sm text-ink/70">
           Showing {filteredProgressions.length} of {famousProgressions.length} progressions
         </div>
       </div>
@@ -180,56 +133,40 @@ function ProgressionLibrary({ isOpen, onClose }) {
 
 function ProgressionCard({ progression, onLoad }) {
   return (
-    <div className="glass-darker rounded-xl p-4 hover:bg-white/10 transition-colors group">
-      <div className="flex items-start justify-between mb-3">
-        <div className="flex-1">
-          <h3 className="font-semibold text-white mb-1">{progression.name}</h3>
-          <div className="flex items-center gap-2 text-xs">
-            <span className="px-2 py-1 bg-blue-500/20 text-blue-400 rounded capitalize">
-              {progression.genre}
-            </span>
-            <span className="px-2 py-1 bg-purple-500/20 text-purple-400 rounded capitalize">
-              {progression.mood}
-            </span>
-            <span className="text-gray-500">
+    <div className="rounded-2xl border-2 border-ink/15 p-4 hover:border-ink transition-colors">
+      <div className="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <h3 className="font-display text-lg leading-tight">{progression.name}</h3>
+          <div className="flex flex-wrap items-center gap-2 mt-2 text-xs font-semibold">
+            <span className="px-2 py-0.5 rounded-full bg-powder capitalize">{progression.genre}</span>
+            <span className="px-2 py-0.5 rounded-full bg-mint capitalize">{progression.mood}</span>
+            <span className="text-ink/70 font-normal">
               {progression.key} {progression.scaleType}
             </span>
           </div>
         </div>
         <button
           onClick={() => onLoad(progression)}
-          className="p-2 bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors opacity-0 group-hover:opacity-100"
+          className="btn px-3 py-1 text-sm bg-sun shrink-0"
           aria-label="Load progression"
         >
-          <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-            />
-          </svg>
+          Load
         </button>
       </div>
 
-      {/* Chords */}
-      <div className="flex flex-wrap gap-2 mb-3">
+      <div className="flex flex-wrap gap-1.5 mb-3">
         {progression.chords.map((chord, idx) => (
-          <div
-            key={idx}
-            className="px-3 py-1 bg-gray-700/50 rounded-lg text-sm font-mono"
-          >
+          <span key={idx} className="px-2.5 py-0.5 rounded-lg bg-blush-soft text-sm font-semibold">
             {chord}
-          </div>
+          </span>
         ))}
       </div>
 
-      {/* Songs */}
       {progression.songs && progression.songs.length > 0 && (
-        <div className="text-xs text-gray-500">
-          <span className="font-medium">Examples:</span> {progression.songs.slice(0, 2).join(', ')}
-          {progression.songs.length > 2 && ` +${progression.songs.length - 2} more`}
-        </div>
+        <p className="text-xs text-ink/70">
+          Heard in {progression.songs.slice(0, 2).join(', ')}
+          {progression.songs.length > 2 && ` and ${progression.songs.length - 2} more`}
+        </p>
       )}
     </div>
   );

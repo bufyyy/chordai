@@ -4,226 +4,124 @@
 
 @layer base {
   body {
-    @apply bg-gray-900 text-gray-100;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
-      'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
-      sans-serif;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    @apply bg-blush-soft text-ink font-sans antialiased;
+  }
+
+  :focus-visible {
+    outline: 3px solid theme('colors.ink');
+    outline-offset: 2px;
   }
 }
 
-@layer utilities {
-  .glass {
-    @apply bg-white/10 backdrop-blur-md border border-white/20;
+@layer components {
+  /* Quiet white surface; the colour lives in the chord tiles. */
+  .panel {
+    @apply bg-white rounded-[28px] p-6;
   }
 
-  .glass-darker {
-    @apply bg-white/5 backdrop-blur-md border border-white/10;
+  .field {
+    @apply w-full px-4 py-3 bg-white border-2 border-ink/20 rounded-xl text-ink placeholder-ink/60 transition-colors focus:outline-none focus:border-ink disabled:opacity-50;
   }
 
-  .glass-hover {
-    @apply hover:bg-white/15 transition-all duration-300;
+  .label {
+    @apply block text-sm font-semibold mb-2;
   }
 
-  .gradient-bg {
-    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-full border-2 border-ink bg-white font-semibold text-ink transition disabled:opacity-40 disabled:cursor-not-allowed;
   }
 
-  .gradient-text {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-400 to-purple-600;
+  /* :where keeps this at class specificity, so a bg-* utility on a .btn still wins. */
+  .btn:where(:not(:disabled):hover) {
+    @apply bg-blush-soft;
   }
 
-  .input {
-    @apply w-full px-4 py-2 bg-gray-800/50 border border-gray-700 rounded-lg text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all;
+  /* Sticker-style primary action: flat colour, hard shadow, presses in. Use with .btn. */
+  .btn-primary {
+    @apply bg-flame shadow-hard active:translate-x-[2px] active:translate-y-[2px] active:shadow-hard-sm;
+  }
+
+  /* Selected state for toggles, tabs and segmented controls. */
+  .is-on {
+    @apply bg-ink text-white;
   }
 }
 
-/* Animations */
 @keyframes fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(10px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
 }
-
-.animate-fade-in {
-  animation: fade-in 0.5s ease-out;
-}
+.animate-fade-in { animation: fade-in 0.3s ease-out; }
 
 @keyframes scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
 }
-
-.animate-scale-in {
-  animation: scale-in 0.3s ease-out;
-}
+.animate-scale-in { animation: scale-in 0.2s ease-out; }
 
 @keyframes slide-in-right {
-  from {
-    opacity: 0;
-    transform: translateX(50px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  from { opacity: 0; transform: translateX(50px); }
+  to { opacity: 1; transform: translateX(0); }
 }
+.animate-slide-in-right { animation: slide-in-right 0.3s ease-out; }
 
-.animate-slide-in-right {
-  animation: slide-in-right 0.3s ease-out;
+/* Chord tiles land like stickers as the model emits them. */
+@keyframes pop {
+  0% { opacity: 0; transform: scale(0.85) rotate(-4deg); }
+  70% { opacity: 1; transform: scale(1.04); }
 }
+.animate-pop { animation: pop 0.28s ease-out; }
 
-@keyframes slide-in-left {
-  from {
-    opacity: 0;
-    transform: translateX(-50px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
   }
 }
 
-.animate-slide-in-left {
-  animation: slide-in-left 0.3s ease-out;
-}
+/* Scrollbars */
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { @apply bg-ink/30 rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-ink/50; }
 
-@keyframes pulse-glow {
-  0%, 100% {
-    box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
-  }
-  50% {
-    box-shadow: 0 0 40px rgba(99, 102, 241, 0.6);
-  }
-}
-
-.animate-pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
-}
-
-@keyframes bounce-subtle {
-  0%, 100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-5px);
-  }
-}
-
-.animate-bounce-subtle {
-  animation: bounce-subtle 1s ease-in-out infinite;
-}
-
-@keyframes spin-slow {
-  from {
-    transform: rotate(0deg);
-  }
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-.animate-spin-slow {
-  animation: spin-slow 3s linear infinite;
-}
-
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  @apply bg-gray-800;
-}
-
-::-webkit-scrollbar-thumb {
-  @apply bg-gray-600 rounded-full;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-500;
-}
-
-/* Custom scrollbar for components */
-.custom-scrollbar::-webkit-scrollbar {
-  width: 6px;
-}
-
-.custom-scrollbar::-webkit-scrollbar-track {
-  @apply bg-transparent;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb {
-  @apply bg-gray-700 rounded-full;
-}
-
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  @apply bg-gray-600;
-}
-
-/* Slider styling */
+/* Range sliders: ink track, sunflower thumb */
 input[type='range'].slider {
   -webkit-appearance: none;
   appearance: none;
+  width: 100%;
+  height: 22px;
   background: transparent;
   cursor: pointer;
 }
-
-input[type='range'].slider::-webkit-slider-track {
-  @apply bg-gray-700 rounded-lg h-2;
+input[type='range'].slider::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: theme('colors.ink');
 }
-
 input[type='range'].slider::-moz-range-track {
-  @apply bg-gray-700 rounded-lg h-2;
+  height: 6px;
+  border-radius: 999px;
+  background: theme('colors.ink');
 }
-
 input[type='range'].slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  @apply w-5 h-5 rounded-full cursor-pointer;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
-  transition: all 0.2s ease;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 999px;
+  border: 2px solid theme('colors.ink');
+  background: theme('colors.sun');
 }
-
 input[type='range'].slider::-moz-range-thumb {
-  @apply w-5 h-5 rounded-full cursor-pointer border-0;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  box-shadow: 0 2px 8px rgba(99, 102, 241, 0.4);
-  transition: all 0.2s ease;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 2px solid theme('colors.ink');
+  background: theme('colors.sun');
 }
-
-input[type='range'].slider::-webkit-slider-thumb:hover {
-  transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.6);
-}
-
-input[type='range'].slider::-moz-range-thumb:hover {
-  transform: scale(1.1);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.6);
-}
-
 input[type='range'].slider:disabled {
   opacity: 0.5;
-  cursor: not-allowed;
-}
-
-input[type='range'].slider:disabled::-webkit-slider-thumb {
-  cursor: not-allowed;
-}
-
-input[type='range'].slider:disabled::-moz-range-thumb {
   cursor: not-allowed;
 }

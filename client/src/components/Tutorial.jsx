@@ -18,11 +18,12 @@ function Tutorial() {
 
   const steps = [
     {
-      title: 'Welcome to ChordAI! 🎵',
+      title: 'Welcome to ChordAI',
+      color: 'bg-sun',
       description:
-        'Generate unique chord progressions using AI. Let me show you how it works in just a few steps.',
+        'Generate chord progressions with a neural network. Here is how it works, in four steps.',
       icon: (
-        <svg className="w-12 h-12 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -33,11 +34,12 @@ function Tutorial() {
       ),
     },
     {
-      title: 'Choose Your Parameters',
+      title: 'Choose your parameters',
+      color: 'bg-powder',
       description:
         'Set your genre, adventure level, chord count, and octave (optionally a start chord) to customize the generation.',
       icon: (
-        <svg className="w-12 h-12 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -48,11 +50,12 @@ function Tutorial() {
       ),
     },
     {
-      title: 'Generate & Listen',
+      title: 'Generate and listen',
+      color: 'bg-mint',
       description:
-        'Click "Generate" to create a progression. Use the player controls to listen, adjust tempo, and try different synth sounds.',
+        'Click "Generate progression" to create one. Use the player to listen, change the tempo and try other instruments.',
       icon: (
-        <svg className="w-12 h-12 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -69,11 +72,12 @@ function Tutorial() {
       ),
     },
     {
-      title: 'Save & Export',
+      title: 'Save and export',
+      color: 'bg-blush',
       description:
-        'Star your favorites, view history, or export as MIDI. Use keyboard shortcuts: Space (play/stop), L (library), Ctrl+S (settings).',
+        'Star your favorites, revisit your history, or export MIDI. Shortcuts: Space plays and stops, L opens the library, Ctrl+S opens settings.',
       icon: (
-        <svg className="w-12 h-12 text-yellow-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path
             strokeLinecap="round"
             strokeLinejoin="round"
@@ -114,59 +118,48 @@ function Tutorial() {
   const step = steps[currentStep];
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="glass rounded-2xl p-8 max-w-lg w-full border border-white/10 shadow-2xl animate-scale-in">
-        {/* Progress Dots */}
-        <div className="flex justify-center gap-2 mb-6">
-          {steps.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => setCurrentStep(index)}
-              className={`h-2 rounded-full transition-all ${
-                index === currentStep ? 'w-8 bg-blue-500' : 'w-2 bg-gray-600 hover:bg-gray-500'
-              }`}
-              aria-label={`Go to step ${index + 1}`}
-            />
-          ))}
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
+      <div
+        role="dialog"
+        aria-label="Tutorial"
+        className="bg-white rounded-[28px] border-2 border-ink shadow-hard p-8 max-w-lg w-full animate-scale-in"
+      >
+        <div className="flex items-center justify-between mb-8">
+          <div className="flex gap-2">
+            {steps.map((_, index) => (
+              <button
+                key={index}
+                onClick={() => setCurrentStep(index)}
+                className={`h-2.5 rounded-full transition-all ${
+                  index === currentStep ? 'w-8 bg-ink' : 'w-2.5 bg-ink/20 hover:bg-ink/40'
+                }`}
+                aria-label={`Go to step ${index + 1}`}
+              />
+            ))}
+          </div>
+          <span className="text-sm text-ink/70">
+            Step {currentStep + 1} of {steps.length}
+          </span>
         </div>
 
-        {/* Icon */}
-        <div className="flex justify-center mb-6">{step.icon}</div>
-
-        {/* Content */}
-        <div className="text-center mb-8">
-          <h2 className="text-2xl font-bold mb-4 text-white">{step.title}</h2>
-          <p className="text-gray-400 leading-relaxed">{step.description}</p>
+        <div className={`w-20 h-20 rounded-full border-2 border-ink ${step.color} flex items-center justify-center mb-6`}>
+          {step.icon}
         </div>
 
-        {/* Step Counter */}
-        <div className="text-center text-sm text-gray-500 mb-6">
-          Step {currentStep + 1} of {steps.length}
-        </div>
+        <h2 className="font-display text-3xl mb-3">{step.title}</h2>
+        <p className="text-lg leading-relaxed mb-8">{step.description}</p>
 
-        {/* Actions */}
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-3">
           {currentStep > 0 && (
-            <button
-              onClick={handlePrev}
-              className="px-6 py-3 bg-gray-700 hover:bg-gray-600 rounded-lg font-medium transition-colors"
-            >
+            <button onClick={handlePrev} className="btn px-5 py-3">
               Previous
             </button>
           )}
-
-          <button
-            onClick={handleSkip}
-            className="px-6 py-3 bg-gray-700/50 hover:bg-gray-700 rounded-lg font-medium transition-colors flex-1"
-          >
-            Skip Tutorial
+          <button onClick={handleSkip} className="btn px-5 py-3 border-transparent">
+            Skip tutorial
           </button>
-
-          <button
-            onClick={handleNext}
-            className="px-6 py-3 bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 rounded-lg font-medium transition-all shadow-lg hover:shadow-xl flex-1"
-          >
-            {currentStep < steps.length - 1 ? 'Next' : 'Get Started'}
+          <button onClick={handleNext} className="btn btn-primary px-6 py-3 ml-auto">
+            {currentStep < steps.length - 1 ? 'Next' : 'Get started'}
           </button>
         </div>
       </div>

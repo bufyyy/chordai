@@ -9,10 +9,14 @@ import { sectionStyle, sectionNameByIndex } from '../constants/songStructure';
 
 const EMPTY_CHORDS = [];
 
+// Tiles cycle through the palette unless a song section dictates the colour.
+const TILE_COLORS = ['bg-sun', 'bg-powder', 'bg-blush', 'bg-mint'];
+
 /**
  * "Model's brain" panel: shows the top candidates the model weighed for this
  * slot, with the actually-sampled chord highlighted. Bars are scaled relative
  * to the strongest candidate for visual punch; the % text is the real value.
+ * Colours use currentColor so it reads on both pastel and playing (ink) tiles.
  */
 const ChordInsights = ({ candidates, chosen }) => {
   if (!candidates?.length) return null;
@@ -21,39 +25,27 @@ const ChordInsights = ({ candidates, chosen }) => {
 
   return (
     <div
-      className="mt-3 pt-3 border-t border-white/10 text-left"
+      className="mt-4 pt-3 border-t-2 border-dashed border-current text-left"
       onClick={(e) => e.stopPropagation()}
       data-testid="chord-insights"
     >
-      <div className="flex items-center gap-1 text-[10px] uppercase tracking-wider text-purple-300/80 mb-2 font-semibold">
-        <span aria-hidden="true">🧠</span> Model considered
-      </div>
+      <div className="text-xs font-semibold mb-2">Model considered</div>
       <div className="space-y-1.5">
         {sorted.map(({ token, prob }) => {
           const isChosen = token === chosen;
           return (
             <div key={token} className="flex items-center gap-2">
-              <span
-                className={`w-12 shrink-0 text-[11px] font-semibold truncate ${
-                  isChosen ? 'text-white' : 'text-gray-400'
-                }`}
-              >
+              <span className={`w-12 shrink-0 text-xs font-semibold truncate ${isChosen ? '' : 'opacity-70'}`}>
                 {modelService.formatChordWithSymbols(token)}
               </span>
-              <div className="flex-1 h-2 rounded-full bg-gray-700/60 overflow-hidden">
+              <div className="flex-1 h-2 rounded-full bg-white/60 overflow-hidden">
                 <div
-                  className={`h-full rounded-full transition-all duration-500 ${
-                    isChosen
-                      ? 'bg-gradient-to-r from-blue-400 to-purple-500'
-                      : 'bg-gray-500/80'
-                  }`}
+                  className={`h-full rounded-full bg-current transition-all duration-500 ${isChosen ? '' : 'opacity-40'}`}
                   style={{ width: `${Math.max(6, (prob / max) * 100)}%` }}
                 />
               </div>
               <span
-                className={`w-9 shrink-0 text-right text-[10px] tabular-nums ${
-                  isChosen ? 'text-purple-200 font-semibold' : 'text-gray-500'
-                }`}
+                className={`w-9 shrink-0 text-right text-[11px] tabular-nums ${isChosen ? 'font-semibold' : 'opacity-70'}`}
               >
                 {Math.round(prob * 100)}%
               </span>
@@ -80,100 +72,89 @@ const ChordCard = ({
   showInsights = false,
   sectionName = null,
 }) => {
-  const [showTooltip, setShowTooltip] = useState(false);
   const section = sectionName ? sectionStyle(sectionName) : null;
+  const tile = section?.tile ?? TILE_COLORS[index % TILE_COLORS.length];
+  const tilt = index % 2 ? 'rotate-1' : '-rotate-1';
+  const beatButton =
+    'w-7 h-7 rounded-full border-2 border-current font-bold leading-none disabled:opacity-30 disabled:cursor-not-allowed';
 
   return (
     <div
-      className="relative group"
-      onMouseEnter={() => setShowTooltip(true)}
-      onMouseLeave={() => setShowTooltip(false)}
-    >
-      <div
-        role={onCardClick ? 'button' : undefined}
-        tabIndex={onCardClick ? 0 : undefined}
-        onClick={onCardClick}
-        onKeyDown={
-          onCardClick
-            ? (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  onCardClick();
-                }
+      role={onCardClick ? 'button' : undefined}
+      tabIndex={onCardClick ? 0 : undefined}
+      onClick={onCardClick}
+      onKeyDown={
+        onCardClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onCardClick();
               }
-            : undefined
-        }
-        className={`glass rounded-xl p-6 transition-all duration-300 ${onCardClick ? 'cursor-pointer' : ''
-          } ${isPlaying
-          ? 'ring-4 ring-blue-500 shadow-2xl scale-105'
-          : 'hover:scale-105 glass-hover'
-          }`}
-      >
-        {/* Chord Index + section tag */}
-        <div className="flex items-center gap-2 mb-2" data-testid={`chord-card-label-${index}`}>
-          {section && (
-            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border ${section.pill}`}>
-              {section.label}
-            </span>
-          )}
-          <span className="text-xs text-gray-500">Chord {index + 1}</span>
-        </div>
-
-        {/* Chord Name + Octave */}
-        <div className="text-3xl font-bold text-white mb-2">
-          {modelService.formatChordWithSymbols(chord)}
-          <span className="text-xl text-gray-400">{octave}</span>
-        </div>
-
-        {romanNumeral ? (
-          <div className="text-sm text-purple-300 font-semibold tracking-wide">{romanNumeral}</div>
-        ) : null}
-
-        <div className="mt-3 flex items-center justify-center gap-2">
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onDecreaseBeats?.();
-            }}
-            disabled={disableDurationControls || beats <= 1}
-            data-testid={`duration-minus-${index}`}
-            title="Decrease beats"
-            className="w-7 h-7 rounded-md bg-gray-700 hover:bg-gray-600 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            -
-          </button>
-          <span
-            className="text-xs text-blue-200 min-w-[72px] text-center font-semibold"
-            data-testid={`duration-value-${index}`}
-          >
-            {beats} beat{beats === 1 ? '' : 's'}
+            }
+          : undefined
+      }
+      className={`h-full rounded-2xl border-2 border-ink p-4 shadow-hard animate-pop transition-transform duration-200 ${
+        onCardClick ? 'cursor-pointer' : ''
+      } ${isPlaying ? 'bg-ink text-white -translate-y-1' : `${tile} ${tilt} hover:rotate-0`}`}
+    >
+      <div className="flex items-center gap-2 mb-3 pr-4" data-testid={`chord-card-label-${index}`}>
+        {section && (
+          <span className="px-2 rounded-full border-2 border-current text-[11px] font-semibold">
+            {section.label}
           </span>
-          <button
-            type="button"
-            onClick={(e) => {
-              e.stopPropagation();
-              onIncreaseBeats?.();
-            }}
-            disabled={disableDurationControls || beats >= 8}
-            data-testid={`duration-plus-${index}`}
-            title="Increase beats"
-            className="w-7 h-7 rounded-md bg-gray-700 hover:bg-gray-600 text-white font-bold disabled:opacity-40 disabled:cursor-not-allowed"
-          >
-            +
-          </button>
-        </div>
-
-        {showInsights && (
-          candidates?.length ? (
-            <ChordInsights candidates={candidates} chosen={chord} />
-          ) : (
-            <div className="mt-3 pt-3 border-t border-white/10 text-[10px] text-gray-500 text-left">
-              🌱 Seed chord — not model-predicted.
-            </div>
-          )
         )}
+        <span className="text-xs font-semibold opacity-70">Chord {index + 1}</span>
       </div>
+
+      <div className="font-display text-3xl leading-none break-words">
+        {modelService.formatChordWithSymbols(chord)}
+        <span className="ml-0.5 align-sub font-sans text-sm font-semibold opacity-60">{octave}</span>
+      </div>
+
+      {romanNumeral ? <div className="mt-2 text-sm font-semibold">{romanNumeral}</div> : null}
+
+      <div className="mt-4 flex items-center justify-between gap-1">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onDecreaseBeats?.();
+          }}
+          disabled={disableDurationControls || beats <= 1}
+          data-testid={`duration-minus-${index}`}
+          title="Decrease beats"
+          aria-label="Decrease beats"
+          className={beatButton}
+        >
+          −
+        </button>
+        <span className="text-xs font-semibold tabular-nums" data-testid={`duration-value-${index}`}>
+          {beats} beat{beats === 1 ? '' : 's'}
+        </span>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onIncreaseBeats?.();
+          }}
+          disabled={disableDurationControls || beats >= 8}
+          data-testid={`duration-plus-${index}`}
+          title="Increase beats"
+          aria-label="Increase beats"
+          className={beatButton}
+        >
+          +
+        </button>
+      </div>
+
+      {showInsights &&
+        (candidates?.length ? (
+          <ChordInsights candidates={candidates} chosen={chord} />
+        ) : (
+          <div className="mt-4 pt-3 border-t-2 border-dashed border-current text-xs text-left">
+            Seed chord, not predicted by the model.
+          </div>
+        ))}
     </div>
   );
 };
@@ -191,12 +172,11 @@ const ProgressionDisplay = () => {
     setChordDuration,
     replaceChord,
     transposeProgression,
+    addToast,
   } = useStore();
 
   const [isFavorite, setIsFavorite] = useState(false);
   const [progressionId, setProgressionId] = useState(null);
-  const [showToast, setShowToast] = useState(false);
-  const [toastMessage, setToastMessage] = useState('');
   const [pickerState, setPickerState] = useState(null);
   const [showRomanNumerals, setShowRomanNumerals] = useState(false);
   const [showInsights, setShowInsights] = useState(false);
@@ -261,7 +241,7 @@ const ProgressionDisplay = () => {
   const handleCopyProgression = () => {
     const text = chords.map(c => modelService.formatChordForDisplay(c) + (octave ?? '')).join(' - ');
     navigator.clipboard.writeText(text);
-    showToastNotification('Copied to clipboard!');
+    addToast({ type: 'success', message: 'Copied to clipboard' });
   };
 
   const handleExportPdf = () => {
@@ -270,24 +250,24 @@ const ProgressionDisplay = () => {
       metadata,
       romanNumerals: currentProgression?.romanNumerals,
     });
-    showToastNotification('PDF exported!');
+    addToast({ type: 'success', message: 'PDF exported' });
   };
 
   const handleChordReplace = useCallback((index, newChord) => {
     replaceChord(index, newChord);
-    showToastNotification('Chord updated');
-  }, [replaceChord]);
+    addToast({ type: 'success', message: 'Chord updated' });
+  }, [replaceChord, addToast]);
 
   const handleChordAdd = useCallback((index, newChord) => {
     addChord(index, newChord);
-    showToastNotification('Chord added');
-  }, [addChord]);
+    addToast({ type: 'success', message: 'Chord added' });
+  }, [addChord, addToast]);
 
   const handleChordRemove = useCallback((index) => {
     if (chords.length <= 1) return;
     removeChord(index);
-    showToastNotification('Chord removed');
-  }, [chords.length, removeChord]);
+    addToast({ type: 'success', message: 'Chord removed' });
+  }, [chords.length, removeChord, addToast]);
 
   const handleDurationChange = useCallback(
     (index, delta) => {
@@ -326,20 +306,21 @@ const ProgressionDisplay = () => {
 
   const handleTranspose = (semitones) => {
     transposeProgression(semitones);
-    showToastNotification(`Transposed ${semitones > 0 ? '+' : ''}${semitones} semitone${Math.abs(semitones) === 1 ? '' : 's'}`);
+    addToast({
+      type: 'success',
+      message: `Transposed ${semitones > 0 ? '+' : ''}${semitones} semitone${Math.abs(semitones) === 1 ? '' : 's'}`,
+    });
   };
 
   const handleToggleFavorite = () => {
     if (!progressionId) return;
 
     if (isFavorite) {
-      // Remove from favorites
       if (removeFromFavorites(progressionId)) {
         setIsFavorite(false);
-        showToastNotification('Removed from favorites');
+        addToast({ type: 'success', message: 'Removed from favorites' });
       }
     } else {
-      // Add to favorites
       const result = saveToFavorites({
         id: progressionId,
         chords: chords,
@@ -355,79 +336,51 @@ const ProgressionDisplay = () => {
       });
       if (result) {
         setIsFavorite(true);
-        showToastNotification('Added to favorites!');
+        addToast({ type: 'success', message: 'Added to favorites' });
       }
     }
   };
 
-  const showToastNotification = (message) => {
-    setToastMessage(message);
-    setShowToast(true);
-    setTimeout(() => setShowToast(false), 3000);
-  };
+  const notation =
+    showRomanNumerals && resolvedRomanNumerals?.length
+      ? resolvedRomanNumerals
+      : chords.map((c) => modelService.formatChordForDisplay(c) + (octave ?? ''));
 
   if (chords.length === 0) {
     return (
-      <div className="glass rounded-2xl p-12 shadow-xl text-center">
-        <div className="w-24 h-24 mx-auto mb-6 bg-gradient-to-br from-blue-500/20 to-purple-600/20 rounded-full flex items-center justify-center">
-          <svg
-            className="w-12 h-12 text-gray-500"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3"
-            />
-          </svg>
+      <div className="panel">
+        <div className="grid grid-cols-4 gap-3 mb-6" aria-hidden="true">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="h-24 rounded-2xl border-2 border-dashed border-ink/25" />
+          ))}
         </div>
-        <h3 className="text-xl font-semibold text-gray-400 mb-2">No progression yet</h3>
-        <p className="text-gray-500">
-          Select your preferences and click "Generate Progression" to get started!
+        <h3 className="font-display text-2xl mb-1">No progression yet</h3>
+        <p className="text-ink/70">
+          Select your preferences and click &quot;Generate progression&quot; to get started.
         </p>
       </div>
     );
   }
 
   return (
-    <div className="glass rounded-2xl p-6 shadow-xl relative z-20 overflow-visible">
-      {/* Toast Notification */}
-      {showToast && (
-        <div className="absolute top-4 right-4 z-50 bg-green-600 text-white px-4 py-2 rounded-lg shadow-lg animate-fade-in">
-          <div className="flex items-center gap-2">
-            <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">
-              <path
-                fillRule="evenodd"
-                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
-                clipRule="evenodd"
-              />
-            </svg>
-            {toastMessage}
-          </div>
-        </div>
-      )}
+    <div className="panel relative z-20 overflow-visible">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <h2 className="font-display text-2xl">Your progression</h2>
 
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-2xl font-bold gradient-text">Your Progression</h2>
-
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             onClick={handleToggleFavorite}
-            className={`px-4 py-2 rounded-lg transition-all text-sm font-medium ${isFavorite
-              ? 'bg-yellow-600 hover:bg-yellow-700 text-white'
-              : 'bg-gray-800 hover:bg-gray-700 text-gray-300'
-              }`}
+            aria-pressed={isFavorite}
+            className={`btn px-3 ${isFavorite ? 'bg-sun' : ''}`}
             title={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
+            aria-label={isFavorite ? 'Remove from favorites' : 'Add to favorites'}
           >
             <svg
               className="w-5 h-5"
               fill={isFavorite ? 'currentColor' : 'none'}
               stroke="currentColor"
               viewBox="0 0 24 24"
+              aria-hidden="true"
             >
               <path
                 strokeLinecap="round"
@@ -440,15 +393,11 @@ const ProgressionDisplay = () => {
 
           <button
             onClick={handleCopyProgression}
-            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors text-sm font-medium"
+            className="btn px-3"
             title="Copy to clipboard"
+            aria-label="Copy to clipboard"
           >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -458,23 +407,9 @@ const ProgressionDisplay = () => {
             </svg>
           </button>
 
-          <button
-            onClick={handleExportPdf}
-            className="px-4 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg transition-colors text-sm font-medium"
-            title="Export as PDF"
-          >
-            <svg
-              className="w-5 h-5"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M12 16v-8m0 8l-3-3m3 3l3-3M4 20h16"
-              />
+          <button onClick={handleExportPdf} className="btn px-3" title="Export as PDF" aria-label="Export as PDF">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 16v-8m0 8l-3-3m3 3l3-3M4 20h16" />
             </svg>
           </button>
 
@@ -482,11 +417,7 @@ const ProgressionDisplay = () => {
             type="button"
             onClick={() => setShowRomanNumerals((v) => !v)}
             aria-pressed={showRomanNumerals}
-            className={`shrink-0 px-3 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap border ${
-              showRomanNumerals
-                ? 'bg-purple-600 hover:bg-purple-500 text-white border-purple-400'
-                : 'bg-gray-800 hover:bg-gray-700 text-white border-gray-600'
-            }`}
+            className={`btn text-sm whitespace-nowrap ${showRomanNumerals ? 'is-on' : ''}`}
             title={
               showRomanNumerals
                 ? 'Show chord symbol names on cards'
@@ -502,33 +433,28 @@ const ProgressionDisplay = () => {
               onClick={() => setShowInsights((v) => !v)}
               aria-pressed={showInsights}
               data-testid="toggle-insights"
-              className={`shrink-0 px-3 py-2 rounded-lg transition-colors text-sm font-semibold whitespace-nowrap border ${
-                showInsights
-                  ? 'bg-purple-600 hover:bg-purple-500 text-white border-purple-400'
-                  : 'bg-gray-800 hover:bg-gray-700 text-white border-gray-600'
-              }`}
+              className={`btn text-sm whitespace-nowrap ${showInsights ? 'is-on' : ''}`}
               title={
                 showInsights
                   ? 'Hide the model\'s candidate probabilities'
                   : 'Show what the AI considered for each chord'
               }
             >
-              {showInsights ? '🧠 Hide AI' : '🧠 AI Insights'}
+              {showInsights ? 'Hide insights' : 'Model insights'}
             </button>
           )}
         </div>
       </div>
 
-      {/* Song form summary */}
       {hasSongStructure && (
         <div className="mb-4 flex flex-wrap items-center gap-2" data-testid="song-form">
-          <span className="text-xs font-semibold uppercase tracking-wider text-gray-400">Song form</span>
+          <span className="text-sm font-semibold mr-1">Song form</span>
           {songSections.map((s, i) => {
             const style = sectionStyle(s.name);
             return (
               <span
                 key={`${s.name}-${i}`}
-                className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${style.pill}`}
+                className={`px-2.5 py-0.5 rounded-full text-xs font-semibold border-2 ${style.pill}`}
               >
                 {style.label}
               </span>
@@ -537,13 +463,13 @@ const ProgressionDisplay = () => {
         </div>
       )}
 
-      {/* Chord Cards */}
-      <p className="text-xs text-gray-500 mb-3">
+      <p className="text-sm text-ink/70 mb-5">
         {isGenerating
-          ? 'Generating... chord editing is temporarily disabled.'
-          : 'Click a chord card to replace it, use + to insert chords, and × to remove chords.'}
+          ? 'Generating… chord editing is paused.'
+          : 'Click a chord to replace it, + to insert one after it, × to remove it.'}
       </p>
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6 overflow-visible">
+
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-5 mb-2 overflow-visible">
         {chords.map((chord, index) => (
           <div
             key={currentProgression?.chordItemIds?.[index] || `${chord}-${index}`}
@@ -578,8 +504,9 @@ const ProgressionDisplay = () => {
                 }}
                 disabled={isGenerating || isPlaying}
                 title="Remove chord"
+                aria-label="Remove chord"
                 data-testid={`remove-chord-${index}`}
-                className="absolute top-2 right-2 z-30 w-7 h-7 rounded-full bg-red-600/90 hover:bg-red-500 text-white text-sm font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+                className="absolute -top-2 -right-2 z-30 w-7 h-7 rounded-full bg-white border-2 border-ink text-sm font-bold leading-none hover:bg-cherry hover:text-white disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 ×
               </button>
@@ -593,25 +520,18 @@ const ProgressionDisplay = () => {
               }}
               disabled={isGenerating || isPlaying}
               title={`Add chord after ${index + 1}`}
+              aria-label={`Add chord after ${index + 1}`}
               data-testid={`add-chord-after-${index}`}
-              className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 w-8 h-8 rounded-full bg-blue-600 hover:bg-blue-500 text-white font-bold shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+              className="absolute -bottom-3 left-1/2 -translate-x-1/2 z-20 w-8 h-8 rounded-full bg-white border-2 border-ink font-bold leading-none shadow-hard-sm hover:bg-sun disabled:opacity-40 disabled:cursor-not-allowed"
             >
               +
             </button>
 
             {pickerState?.mode === 'replace' && pickerState.index === index && (
-              <ChordPicker
-                mode="replace"
-                onSelect={handlePickerSelect}
-                onCancel={handlePickerCancel}
-              />
+              <ChordPicker mode="replace" onSelect={handlePickerSelect} onCancel={handlePickerCancel} />
             )}
             {pickerState?.mode === 'add' && pickerState.index === index + 1 && (
-              <ChordPicker
-                mode="add"
-                onSelect={handlePickerSelect}
-                onCancel={handlePickerCancel}
-              />
+              <ChordPicker mode="add" onSelect={handlePickerSelect} onCancel={handlePickerCancel} />
             )}
           </div>
         ))}
@@ -621,64 +541,52 @@ const ProgressionDisplay = () => {
           disabled={isGenerating || isPlaying}
           title="Add chord at end"
           data-testid="add-chord-end"
-          className="min-h-[140px] rounded-xl border-2 border-dashed border-blue-400/60 text-blue-300 hover:text-white hover:border-blue-300 hover:bg-blue-500/10 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+          className="min-h-[140px] rounded-2xl border-2 border-dashed border-ink/40 flex flex-col items-center justify-center gap-1 font-semibold transition-colors hover:border-ink hover:bg-blush-soft disabled:opacity-40 disabled:cursor-not-allowed"
         >
-          <div className="flex h-full flex-col items-center justify-center gap-2">
-            <span className="text-3xl leading-none">+</span>
-            <span className="text-xs font-semibold tracking-wide uppercase">Add Chord</span>
-          </div>
+          <span className="font-display text-3xl leading-none">+</span>
+          <span className="text-sm">Add chord</span>
         </button>
       </div>
 
-      {/* Progression Info */}
-      <div className="flex flex-wrap gap-4 text-sm">
-        {/* Detected Key Badge */}
-        <div className="px-4 py-2 bg-gradient-to-r from-green-600 to-teal-600 rounded-lg shadow-lg animate-pulse-slow">
-          <span className="text-white/80 mr-2">Detected Key:</span>
-          <span className="text-white font-bold text-lg">
-            {detectedKey || 'Analyzing...'}
-          </span>
+      <div className="mt-8 flex flex-wrap items-end gap-x-8 gap-y-4">
+        <div>
+          <div className="text-sm text-ink/70">Key</div>
+          <div className="font-display text-2xl">{detectedKey || 'Analyzing…'}</div>
         </div>
-
-        <div className="px-4 py-2 bg-gray-800 rounded-lg flex items-center">
-          <span className="text-gray-400 mr-2">Genre:</span>
-          <span className="text-white font-semibold capitalize">{genre}</span>
+        <div>
+          <div className="text-sm text-ink/70">Genre</div>
+          <div className="font-semibold text-lg capitalize">{genre}</div>
         </div>
-
-        <div className="px-4 py-2 bg-gray-800 rounded-lg flex items-center">
-          <span className="text-gray-400 mr-2">Length:</span>
-          <span className="text-white font-semibold">{chords.length} chords</span>
+        <div>
+          <div className="text-sm text-ink/70">Length</div>
+          <div className="font-semibold text-lg">{chords.length} chords</div>
         </div>
-
-        <div className="flex items-center gap-2 px-2 py-1">
+        <div className="sm:ml-auto flex items-center gap-2">
           <button
             type="button"
             onClick={() => handleTranspose(-1)}
-            className="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-white font-bold min-w-[44px]"
+            className="btn w-10 h-10 p-0 text-lg"
             title="Transpose down one semitone"
+            aria-label="Transpose down one semitone"
           >
             −
           </button>
-          <span className="text-sm text-gray-300 whitespace-nowrap">Transpose</span>
+          <span className="text-sm font-semibold">Transpose</span>
           <button
             type="button"
             onClick={() => handleTranspose(1)}
-            className="px-3 py-2 bg-gray-800 hover:bg-gray-700 rounded-lg text-white font-bold min-w-[44px]"
+            className="btn w-10 h-10 p-0 text-lg"
             title="Transpose up one semitone"
+            aria-label="Transpose up one semitone"
           >
             +
           </button>
         </div>
       </div>
 
-      {/* Progression as text */}
-      <div className="mt-6 p-4 bg-gray-800 rounded-lg">
-        <div className="text-gray-400 text-sm mb-2">Progression notation:</div>
-        <div className="text-white font-mono text-lg">
-          {showRomanNumerals && resolvedRomanNumerals?.length
-            ? resolvedRomanNumerals.join(' → ')
-            : chords.map((c) => modelService.formatChordForDisplay(c) + (octave ?? '')).join(' → ')}
-        </div>
+      <div className="mt-6 rounded-2xl bg-blush-soft px-5 py-4">
+        <div className="text-sm text-ink/80 mb-1">Notation</div>
+        <div className="font-semibold text-lg break-words">| {notation.join(' | ')} |</div>
       </div>
     </div>
   );

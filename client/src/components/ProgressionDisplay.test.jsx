@@ -35,7 +35,8 @@ vi.mock('../services/modelService', () => ({
 }));
 
 describe('ProgressionDisplay', () => {
-  const setStoreState = (state) => {
+  const setStoreState = (partial) => {
+    const state = { addToast: vi.fn(), ...partial };
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
   };
 

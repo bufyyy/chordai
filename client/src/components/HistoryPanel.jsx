@@ -62,127 +62,68 @@ const HistoryPanel = ({ isOpen }) => {
 
   if (history.length === 0) {
     return (
-      <div className="text-center py-12">
-        <div className="w-16 h-16 mx-auto mb-4 bg-gray-800 rounded-full flex items-center justify-center">
-          <svg
-            className="w-8 h-8 text-gray-600"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"
-            />
-          </svg>
-        </div>
-        <h3 className="text-lg font-semibold text-gray-400 mb-2">No History Yet</h3>
-        <p className="text-gray-500 text-sm">
-          Your generated progressions will appear here
-        </p>
+      <div className="py-10">
+        <h3 className="font-display text-xl mb-1">No history yet</h3>
+        <p className="text-sm text-ink/70">Every progression you generate is saved here.</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
+    <div>
       <div className="flex items-center justify-between mb-4">
-        <h3 className="text-lg font-semibold text-white">
-          History <span className="text-gray-500 text-sm">({history.length})</span>
+        <h3 className="font-semibold">
+          {history.length} progression{history.length === 1 ? '' : 's'}
         </h3>
-        {history.length > 0 && (
-          <button
-            onClick={handleClearAll}
-            className="px-3 py-1 text-sm bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg transition-colors"
-          >
-            Clear All
-          </button>
-        )}
+        <button onClick={handleClearAll} className="btn px-3 py-1 text-sm text-cherry border-cherry">
+          Clear all
+        </button>
       </div>
 
-      {/* History List */}
-      <div className="space-y-3 max-h-96 overflow-y-auto custom-scrollbar">
+      <ul className="space-y-3">
         {history.map((item) => (
-          <div
-            key={item.id}
-            className="glass rounded-lg p-4 hover:bg-white/5 transition-all duration-200 group"
-          >
-            <div className="flex items-start justify-between gap-3">
-              {/* Content */}
-              <div className="flex-1 min-w-0">
-                {/* Chords */}
-                <div className="flex flex-wrap gap-2 mb-2">
-                  {item.chords.map((chord, index) => (
-                    <span
-                      key={index}
-                      className="px-2 py-1 bg-gray-800 rounded text-sm font-semibold text-white"
-                    >
-                      {chord.replace('b', '♭').replace('#', '♯')}
-                    </span>
-                  ))}
-                </div>
-
-                {/* Metadata */}
-                {item.metadata && (
-                  <div className="flex flex-wrap gap-2 text-xs text-gray-400">
-                    {item.metadata.key && item.metadata.scaleType && (
-                      <span className="flex items-center">
-                        <svg className="w-3 h-3 mr-1" fill="currentColor" viewBox="0 0 20 20">
-                          <path d="M9 2a1 1 0 000 2h2a1 1 0 100-2H9z" />
-                          <path
-                            fillRule="evenodd"
-                            d="M4 5a2 2 0 012-2 3 3 0 003 3h2a3 3 0 003-3 2 2 0 012 2v11a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm3 4a1 1 0 000 2h.01a1 1 0 100-2H7zm3 0a1 1 0 000 2h3a1 1 0 100-2h-3zm-3 4a1 1 0 100 2h.01a1 1 0 100-2H7zm3 0a1 1 0 100 2h3a1 1 0 100-2h-3z"
-                            clipRule="evenodd"
-                          />
-                        </svg>
-                        {item.metadata.key} {item.metadata.scaleType}
-                      </span>
-                    )}
-                    {item.metadata.genre && (
-                      <span className="capitalize">• {item.metadata.genre}</span>
-                    )}
-                    {item.metadata.mood && (
-                      <span className="capitalize">• {item.metadata.mood}</span>
-                    )}
-                    {item.metadata.timestamp && (
-                      <span className="text-gray-500">
-                        • {formatDate(item.metadata.timestamp)}
-                      </span>
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Actions */}
-              <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                <button
-                  onClick={() => handleLoadProgression(item)}
-                  className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
-                  title="Load progression"
-                >
-                  Load
-                </button>
-                <button
-                  onClick={() => handleDeleteItem(item.id)}
-                  className="px-3 py-1 bg-red-600/20 hover:bg-red-600/30 text-red-400 rounded-lg text-sm transition-colors"
-                  title="Delete"
-                >
-                  <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
-                    <path
-                      fillRule="evenodd"
-                      d="M9 2a1 1 0 00-.894.553L7.382 4H4a1 1 0 000 2v10a2 2 0 002 2h8a2 2 0 002-2V6a1 1 0 100-2h-3.382l-.724-1.447A1 1 0 0011 2H9zM7 8a1 1 0 012 0v6a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v6a1 1 0 102 0V8a1 1 0 00-1-1z"
-                      clipRule="evenodd"
-                    />
-                  </svg>
-                </button>
-              </div>
+          <li key={item.id} className="rounded-2xl border-2 border-ink/15 p-4 hover:border-ink transition-colors">
+            <div className="flex flex-wrap gap-1.5 mb-2">
+              {item.chords.map((chord, index) => (
+                <span key={index} className="px-2 py-0.5 rounded-lg bg-blush-soft text-sm font-semibold">
+                  {chord.replace('b', '♭').replace('#', '♯')}
+                </span>
+              ))}
             </div>
-          </div>
+
+            {item.metadata && (
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-ink/70">
+                {item.metadata.key && item.metadata.scaleType && (
+                  <span>
+                    {item.metadata.key} {item.metadata.scaleType}
+                  </span>
+                )}
+                {item.metadata.genre && <span className="capitalize">{item.metadata.genre}</span>}
+                {item.metadata.mood && <span className="capitalize">{item.metadata.mood}</span>}
+                {item.metadata.timestamp && <span>{formatDate(item.metadata.timestamp)}</span>}
+              </div>
+            )}
+
+            <div className="flex gap-2 mt-3">
+              <button
+                onClick={() => handleLoadProgression(item)}
+                className="btn px-3 py-1 text-sm bg-sun"
+                title="Load progression"
+              >
+                Load
+              </button>
+              <button
+                onClick={() => handleDeleteItem(item.id)}
+                className="btn px-3 py-1 text-sm"
+                title="Delete"
+                aria-label="Delete from history"
+              >
+                Delete
+              </button>
+            </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 };

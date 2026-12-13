@@ -69,7 +69,7 @@ function Settings({ isOpen, onClose }) {
   const handleClearAllData = () => {
     if (
       confirm(
-        'Are you sure you want to clear ALL data including settings? This cannot be undone and you will be logged out.',
+        'Clear ALL data, including history, favorites and settings? This cannot be undone.',
       )
     ) {
       clearAllData();
@@ -141,83 +141,53 @@ function Settings({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm animate-fade-in">
-      <div className="glass rounded-2xl max-w-2xl w-full border border-white/10 shadow-2xl max-h-[90vh] overflow-hidden flex flex-col animate-scale-in">
-        {/* Header */}
-        <div className="p-6 border-b border-white/10 flex items-center justify-between">
-          <h2 className="text-2xl font-bold text-white">Settings</h2>
-          <button
-            onClick={onClose}
-            className="p-2 hover:bg-white/10 rounded-lg transition-colors"
-            aria-label="Close"
-          >
-            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M6 18L18 6M6 6l12 12"
-              />
+    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
+      <div
+        role="dialog"
+        aria-label="Settings"
+        className="bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
+      >
+        <div className="p-6 pb-4 flex items-center justify-between">
+          <h2 className="font-display text-3xl">Settings</h2>
+          <button onClick={onClose} className="btn w-10 h-10 p-0" aria-label="Close">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
             </svg>
           </button>
         </div>
 
-        {/* Tabs */}
-        <div className="flex gap-1 p-4 border-b border-white/10">
-          {['general', 'audio', 'data'].map((tab) => (
-            <button
-              key={tab}
-              onClick={() => setActiveTab(tab)}
-              className={`px-4 py-2 rounded-lg font-medium transition-colors capitalize ${
-                activeTab === tab
-                  ? 'bg-blue-600 text-white'
-                  : 'bg-white/5 text-gray-400 hover:bg-white/10'
-              }`}
-            >
-              {tab}
-            </button>
-          ))}
+        <div className="px-6">
+          <div className="inline-flex rounded-full border-2 border-ink p-1">
+            {['general', 'audio', 'data'].map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setActiveTab(tab)}
+                aria-pressed={activeTab === tab}
+                className={`px-4 py-1.5 rounded-full text-sm font-semibold capitalize transition-colors ${
+                  activeTab === tab ? 'bg-ink text-white' : 'hover:bg-blush-soft'
+                }`}
+              >
+                {tab}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
           {activeTab === 'general' && (
             <div className="space-y-6">
-              <SettingItem
-                label="Theme"
-                description="Choose your preferred color theme"
-              >
-                <select
-                  value={settings.theme}
-                  onChange={(e) => handleSettingChange('theme', e.target.value)}
-                  className="input"
-                >
-                  <option value="dark">Dark</option>
-                  <option value="light">Light (Coming soon)</option>
-                </select>
-              </SettingItem>
-
-              <SettingItem
-                label="Auto-save History"
-                description="Automatically save progressions to history"
-              >
+              <SettingItem label="Auto-save history" description="Save every generated progression to history">
                 <input
                   type="checkbox"
                   checked={settings.autoSaveHistory}
                   onChange={(e) => handleSettingChange('autoSaveHistory', e.target.checked)}
-                  className="w-5 h-5 rounded bg-gray-700 border-gray-600 text-blue-600 focus:ring-2 focus:ring-blue-500"
+                  className="w-5 h-5 accent-ink"
                 />
               </SettingItem>
 
-              <SettingItem
-                label="Show Tutorial"
-                description="Show tutorial on first visit"
-              >
-                <button
-                  onClick={handleResetTutorial}
-                  className="px-4 py-2 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors"
-                >
-                  Reset Tutorial
+              <SettingItem label="Tutorial" description="Show the intro walkthrough again on next load">
+                <button onClick={handleResetTutorial} className="btn text-sm">
+                  Reset tutorial
                 </button>
               </SettingItem>
             </div>
@@ -225,14 +195,11 @@ function Settings({ isOpen, onClose }) {
 
           {activeTab === 'audio' && (
             <div className="space-y-6">
-              <SettingItem
-                label="Audio Quality"
-                description="Higher quality may use more CPU"
-              >
+              <SettingItem label="Audio quality" description="Higher quality uses more CPU">
                 <select
                   value={settings.audioQuality}
                   onChange={(e) => handleSettingChange('audioQuality', e.target.value)}
-                  className="input"
+                  className="field py-2"
                 >
                   <option value="high">High</option>
                   <option value="medium">Medium</option>
@@ -240,17 +207,14 @@ function Settings({ isOpen, onClose }) {
                 </select>
               </SettingItem>
 
-              <SettingItem
-                label="Default Tempo"
-                description="Default BPM for playback"
-              >
+              <SettingItem label="Default tempo" description="BPM used when the app opens">
                 <input
                   type="number"
                   min="60"
                   max="180"
                   value={settings.defaultTempo}
                   onChange={(e) => handleSettingChange('defaultTempo', parseInt(e.target.value))}
-                  className="input w-24"
+                  className="field py-2 w-24"
                 />
               </SettingItem>
             </div>
@@ -258,64 +222,33 @@ function Settings({ isOpen, onClose }) {
 
           {activeTab === 'data' && (
             <div className="space-y-6">
-              <div className="glass-darker rounded-lg p-4">
-                <div className="text-sm text-gray-400 mb-2">Storage Usage</div>
-                <div className="text-2xl font-bold text-white">{storageUsage} KB</div>
+              <div className="rounded-2xl bg-blush-soft p-4">
+                <div className="text-sm">Storage usage</div>
+                <div className="font-display text-3xl">{storageUsage} KB</div>
               </div>
 
-              <div className="space-y-3">
-                <button
-                  onClick={handleExport}
-                  className="w-full px-4 py-3 bg-blue-600 hover:bg-blue-700 rounded-lg font-medium transition-colors flex items-center justify-center gap-2"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                    />
-                  </svg>
-                  Export All Data
+              <div className="grid sm:grid-cols-2 gap-3">
+                <button onClick={handleExport} className="btn py-3">
+                  Export all data
                 </button>
-
-                <label className="w-full px-4 py-3 bg-green-600 hover:bg-green-700 rounded-lg font-medium transition-colors flex items-center justify-center gap-2 cursor-pointer">
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"
-                    />
-                  </svg>
-                  Import Data
-                  <input
-                    type="file"
-                    accept=".json"
-                    onChange={handleImport}
-                    className="hidden"
-                  />
+                <label className="btn py-3 cursor-pointer">
+                  Import data
+                  <input type="file" accept=".json" onChange={handleImport} className="hidden" />
                 </label>
+              </div>
 
-                <button
-                  onClick={handleClearHistory}
-                  className="w-full px-4 py-3 bg-yellow-600 hover:bg-yellow-700 rounded-lg font-medium transition-colors"
-                >
-                  Clear History
-                </button>
-
-                <button
-                  onClick={handleClearFavorites}
-                  className="w-full px-4 py-3 bg-orange-600 hover:bg-orange-700 rounded-lg font-medium transition-colors"
-                >
-                  Clear Favorites
-                </button>
-
-                <button
-                  onClick={handleClearAllData}
-                  className="w-full px-4 py-3 bg-red-600 hover:bg-red-700 rounded-lg font-medium transition-colors"
-                >
-                  Clear All Data
+              <div className="pt-4 border-t-2 border-ink/10 space-y-3">
+                <p className="text-sm text-ink/70">These can&apos;t be undone.</p>
+                <div className="grid sm:grid-cols-2 gap-3">
+                  <button onClick={handleClearHistory} className="btn py-3 text-cherry border-cherry">
+                    Clear history
+                  </button>
+                  <button onClick={handleClearFavorites} className="btn py-3 text-cherry border-cherry">
+                    Clear favorites
+                  </button>
+                </div>
+                <button onClick={handleClearAllData} className="btn w-full py-3 bg-cherry border-cherry text-white">
+                  Clear all data
                 </button>
               </div>
             </div>
@@ -330,8 +263,8 @@ function SettingItem({ label, description, children }) {
   return (
     <div className="flex items-center justify-between gap-4">
       <div className="flex-1">
-        <div className="font-medium text-white">{label}</div>
-        {description && <div className="text-sm text-gray-400 mt-1">{description}</div>}
+        <div className="font-semibold">{label}</div>
+        {description && <div className="text-sm text-ink/70 mt-0.5">{description}</div>}
       </div>
       <div className="flex-shrink-0">{children}</div>
     </div>

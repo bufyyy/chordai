@@ -4,8 +4,8 @@
   "description": "Generate unique, genre-specific chord progressions using deep learning",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#1a1a2e",
-  "theme_color": "#1a1a2e",
+  "background_color": "#FBD6E1",
+  "theme_color": "#FBD6E1",
   "orientation": "portrait-primary",
   "icons": [
     {

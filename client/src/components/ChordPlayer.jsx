@@ -148,13 +148,13 @@ const ChordPlayer = () => {
   };
 
   const synthTypes = [
-    { value: 'acoustic-piano', label: 'Piano', icon: '🎹' },
-    { value: 'electric-piano', label: 'EP', icon: '🎹' },
-    { value: 'pad', label: 'Pad', icon: '🌊' },
-    { value: 'organ', label: 'Organ', icon: '⛪' },
-    { value: 'strings', label: 'Strings', icon: '🎻' },
-    { value: 'synth-lead', label: 'Synth', icon: '🎛️' },
-    { value: 'electric', label: 'Electric', icon: '⚡' },
+    { value: 'acoustic-piano', label: 'Piano' },
+    { value: 'electric-piano', label: 'EP' },
+    { value: 'pad', label: 'Pad' },
+    { value: 'organ', label: 'Organ' },
+    { value: 'strings', label: 'Strings' },
+    { value: 'synth-lead', label: 'Synth' },
+    { value: 'electric', label: 'Electric' },
   ];
 
   const chords = currentProgression?.chords || [];
@@ -180,180 +180,100 @@ const ChordPlayer = () => {
   }, [keyboardChord, keyboardOctave]);
 
   return (
-    <div className="glass rounded-2xl p-6 shadow-xl">
-      <h2 className="text-2xl font-bold mb-6 gradient-text">Playback</h2>
+    <div className="panel">
+      <h2 className="font-display text-2xl mb-6">Playback</h2>
 
       {!hasChords ? (
-        <div className="text-center py-8 text-gray-500">
-          Generate a progression first to enable playback
-        </div>
+        <p className="text-ink/70">Generate a progression first to enable playback.</p>
       ) : (
-        <div className="space-y-6">
-          {/* Main Play Controls */}
-          <div className="flex gap-4">
+        <div className="space-y-7">
+          <div className="flex gap-3">
             <button
               onClick={isPlaying ? handleStop : handlePlay}
-              className={`flex-1 py-4 rounded-lg font-semibold text-white transition-all duration-300 ${
-                isPlaying
-                  ? 'bg-red-600 hover:bg-red-700'
-                  : 'bg-gradient-to-r from-green-600 to-blue-600 hover:from-green-700 hover:to-blue-700'
-              } shadow-lg hover:shadow-xl transform hover:scale-105`}
+              className={`btn btn-primary flex-1 py-4 text-lg ${isPlaying ? 'bg-cherry text-white' : ''}`}
             >
-              <div className="flex items-center justify-center">
-                {isPlaying ? (
-                  <>
-                    <svg className="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
-                    </svg>
-                    Stop
-                  </>
-                ) : (
-                  <>
-                    <svg className="w-6 h-6 mr-2" fill="currentColor" viewBox="0 0 24 24">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                    Play Progression
-                  </>
-                )}
-              </div>
+              {isPlaying ? (
+                <>
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M6 4h4v16H6V4zm8 0h4v16h-4V4z" />
+                  </svg>
+                  Stop
+                </>
+              ) : (
+                <>
+                  <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M8 5v14l11-7z" />
+                  </svg>
+                  Play progression
+                </>
+              )}
             </button>
 
             <button
               onClick={handleLoopToggle}
-              className={`px-6 py-4 rounded-lg font-semibold transition-all duration-300 ${
-                isLooping
-                  ? 'bg-purple-600 text-white'
-                  : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-              }`}
+              aria-pressed={isLooping}
+              className={`btn px-5 ${isLooping ? 'is-on' : ''}`}
               title="Toggle loop"
+              aria-label="Toggle loop"
             >
-              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24">
+              <svg className="w-6 h-6" fill="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M7 7h10v3l4-4-4-4v3H5v6h2V7zm10 10H7v-3l-4 4 4 4v-3h12v-6h-2v4z" />
               </svg>
             </button>
           </div>
 
-          {/* Playback Style: block chords vs rolled arpeggio */}
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">Playback Style</label>
-            <div className="grid grid-cols-2 gap-2">
-              {[
-                { value: false, label: 'Chords', icon: '🎵', hint: 'All notes together' },
-                { value: true, label: 'Arpeggio', icon: '🎶', hint: 'Notes rolled one by one' },
-              ].map((opt) => {
-                const active = isArpeggio === opt.value;
-                return (
-                  <button
-                    key={opt.label}
-                    type="button"
-                    onClick={() => setIsArpeggio(opt.value)}
-                    disabled={isPlaying}
-                    aria-pressed={active}
-                    data-testid={`playback-style-${opt.label.toLowerCase()}`}
-                    title={opt.hint}
-                    className={`px-4 py-2.5 rounded-lg font-semibold text-sm transition-all border ${
-                      active
-                        ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white border-purple-400'
-                        : 'bg-gray-800 text-gray-300 border-gray-700 hover:bg-gray-700'
-                    } ${isPlaying ? 'opacity-50 cursor-not-allowed' : ''}`}
-                  >
-                    <span className="mr-1.5">{opt.icon}</span>
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Progress Indicator */}
           {isPlaying && currentChordIndex >= 0 && (
-            <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg animate-fade-in">
-              <div className="flex items-center gap-3">
-                <div className="w-3 h-3 bg-blue-500 rounded-full animate-pulse" />
-                <span className="text-sm text-blue-300">
+            <div className="animate-fade-in">
+              <div className="flex items-center gap-3 text-sm font-semibold">
+                <span>
                   Playing chord {currentChordIndex + 1} of {chords.length}
-                  {isLooping && ' (Looping)'}
+                  {isLooping && ', looping'}
                 </span>
                 {currentSection && (
-                  <span
-                    className={`ml-auto px-2 py-0.5 rounded-full text-xs font-semibold border ${currentSection.pill}`}
-                  >
+                  <span className={`ml-auto px-2.5 py-0.5 rounded-full text-xs border-2 ${currentSection.pill}`}>
                     {currentSection.label}
                   </span>
                 )}
               </div>
-              {/* Progress bar */}
-              <div className="mt-3 h-1 bg-gray-700 rounded-full overflow-hidden">
+              <div className="mt-2 h-2 rounded-full bg-ink/10 overflow-hidden">
                 <div
-                  className="h-full bg-gradient-to-r from-blue-500 to-purple-600 transition-all duration-300"
-                  style={{
-                    width: `${((currentChordIndex + 1) / chords.length) * 100}%`,
-                  }}
+                  className="h-full bg-flame transition-all duration-300"
+                  style={{ width: `${((currentChordIndex + 1) / chords.length) * 100}%` }}
                 />
               </div>
             </div>
           )}
 
-          {/* Note Visualizer */}
           <div>
             <div className="flex items-center justify-between mb-2">
-              <label className="text-sm font-medium text-gray-300">Notes</label>
+              <span className="label mb-0">Notes</span>
               {keyboardChord && (
-                <span className="text-sm font-semibold text-blue-300">
-                  {modelService.formatChordWithSymbols(keyboardChord)}
-                </span>
+                <span className="font-display text-xl">{modelService.formatChordWithSymbols(keyboardChord)}</span>
               )}
             </div>
-            <div className="rounded-lg bg-gray-900/50 border border-white/5 p-3">
-              <PianoKeyboard activeMidi={keyboardMidi} baseMidi={keyboardOctave * 12} />
+            <div className="rounded-2xl bg-blush-soft p-3">
+              <div className="max-w-md mx-auto">
+                <PianoKeyboard activeMidi={keyboardMidi} baseMidi={keyboardOctave * 12} />
+              </div>
               {!keyboardChord && (
-                <p className="text-center text-xs text-gray-500 mt-2">
-                  Play the progression or tap a chord to see its notes light up.
+                <p className="text-center text-sm mt-2">
+                  Play the progression or tap a chord to see its notes.
                 </p>
               )}
             </div>
           </div>
 
-          {/* Synth Type Selector */}
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-3">
-              Instrument
-            </label>
-            <div className="flex gap-2 overflow-x-auto pb-2">
-              {synthTypes.map((type) => (
-                <button
-                  key={type.value}
-                  onClick={() => handleSynthChange(type.value)}
-                  disabled={isPlaying}
-                  className={`min-w-[88px] p-3 rounded-lg font-semibold transition-all ${
-                    synthType === type.value
-                      ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white'
-                      : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
-                  } ${isPlaying ? 'opacity-50 cursor-not-allowed' : ''}`}
-                >
-                  <div className="text-2xl mb-1">{type.icon}</div>
-                  <div className="text-xs">{type.label}</div>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Individual Chord Buttons */}
-          <div>
-            <h3 className="text-sm font-medium text-gray-400 mb-3">
-              Play Individual Chords:
-            </h3>
+            <span className="label">Play single chords</span>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
               {chords.map((chord, index) => (
                 <button
                   key={index}
                   onClick={() => handlePlayChord(chord)}
                   disabled={isPlaying}
-                  className={`px-4 py-3 rounded-lg transition-all font-semibold ${
-                    currentChordIndex === index && isPlaying
-                      ? 'bg-blue-600 text-white ring-4 ring-blue-500/50 scale-105'
-                      : 'bg-gray-800 hover:bg-gray-700 text-white'
-                  } ${isPlaying ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`px-4 py-3 rounded-xl border-2 border-ink font-display text-xl transition-colors hover:bg-sun disabled:cursor-not-allowed ${
+                    currentChordIndex === index && isPlaying ? 'bg-flame' : 'bg-white disabled:opacity-50'
+                  }`}
                 >
                   {modelService.formatChordWithSymbols(chord)}
                 </button>
@@ -361,76 +281,108 @@ const ChordPlayer = () => {
             </div>
           </div>
 
-          {/* Tempo Control */}
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Tempo: <span className="text-green-400">{tempo} BPM</span>
-            </label>
-            <input
-              type="range"
-              min="60"
-              max="180"
-              value={tempo}
-              onChange={(e) => handleTempoChange(Number(e.target.value))}
-              className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
-            />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
-              <span>Slow (60)</span>
-              <span>Medium (120)</span>
-              <span>Fast (180)</span>
+          <div className="grid sm:grid-cols-2 gap-6">
+            <div>
+              <span className="label">Playback style</span>
+              <div className="inline-flex rounded-full border-2 border-ink p-1">
+                {[
+                  { value: false, label: 'Chords', hint: 'All notes together' },
+                  { value: true, label: 'Arpeggio', hint: 'Notes rolled one by one' },
+                ].map((opt) => {
+                  const active = isArpeggio === opt.value;
+                  return (
+                    <button
+                      key={opt.label}
+                      type="button"
+                      onClick={() => setIsArpeggio(opt.value)}
+                      disabled={isPlaying}
+                      aria-pressed={active}
+                      data-testid={`playback-style-${opt.label.toLowerCase()}`}
+                      title={opt.hint}
+                      className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
+                        active ? 'bg-ink text-white' : 'hover:bg-blush-soft'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <span className="label">Instrument</span>
+              <div className="flex flex-wrap gap-2">
+                {synthTypes.map((type) => (
+                  <button
+                    key={type.value}
+                    onClick={() => handleSynthChange(type.value)}
+                    disabled={isPlaying}
+                    aria-pressed={synthType === type.value}
+                    className={`btn px-3 py-1 text-sm ${synthType === type.value ? 'is-on' : ''}`}
+                  >
+                    {type.label}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          {/* Volume Control */}
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
-              Volume: <span className="text-orange-400">{Math.round(((volume + 60) / 60) * 100)}%</span>
-            </label>
-            <input
-              type="range"
-              min="-60"
-              max="0"
-              value={volume}
-              onChange={(e) => handleVolumeChange(Number(e.target.value))}
-              className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
-            />
-            <div className="flex justify-between text-xs text-gray-500 mt-1">
-              <span>0%</span>
-              <span>50%</span>
-              <span>100%</span>
+          <div className="grid sm:grid-cols-2 gap-6">
+            <div>
+              <label htmlFor="tempo" className="label flex justify-between">
+                <span>Tempo</span>
+                <span className="tabular-nums">{tempo} BPM</span>
+              </label>
+              <input
+                id="tempo"
+                type="range"
+                min="60"
+                max="180"
+                value={tempo}
+                onChange={(e) => handleTempoChange(Number(e.target.value))}
+                className="slider"
+              />
+              <div className="flex justify-between text-xs text-ink/70 mt-1">
+                <span>60</span>
+                <span>120</span>
+                <span>180</span>
+              </div>
+            </div>
+
+            <div>
+              <label htmlFor="volume" className="label flex justify-between">
+                <span>Volume</span>
+                <span className="tabular-nums">{Math.round(((volume + 60) / 60) * 100)}%</span>
+              </label>
+              <input
+                id="volume"
+                type="range"
+                min="-60"
+                max="0"
+                value={volume}
+                onChange={(e) => handleVolumeChange(Number(e.target.value))}
+                className="slider"
+              />
+              <div className="flex justify-between text-xs text-ink/70 mt-1">
+                <span>0%</span>
+                <span>50%</span>
+                <span>100%</span>
+              </div>
             </div>
           </div>
 
-          {/* Export MIDI */}
-          <button
-            onClick={handleExportMidi}
-            className="w-full py-3 bg-gradient-to-r from-indigo-600 to-pink-600 hover:from-indigo-700 hover:to-pink-700 text-white font-semibold rounded-lg transition-all duration-300 shadow-lg hover:shadow-xl transform hover:scale-105"
-          >
-            <div className="flex items-center justify-center">
-              <svg
-                className="w-5 h-5 mr-2"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-                />
-              </svg>
-              Export as MIDI
-            </div>
+          <button onClick={handleExportMidi} className="btn w-full py-3">
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+              />
+            </svg>
+            Export MIDI
           </button>
-
-          {/* Info */}
-          <div className="p-4 bg-green-500/10 border border-green-500/20 rounded-lg">
-            <p className="text-sm text-green-300">
-              <span className="font-semibold">🎵 Controls:</span> Use individual chord buttons to
-              preview, or play the full progression. Loop and export to MIDI available!
-            </p>
-          </div>
         </div>
       )}
     </div>

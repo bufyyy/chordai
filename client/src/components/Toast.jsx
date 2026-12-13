@@ -66,10 +66,10 @@ function ToastItem({ toast, onClose }) {
   };
 
   const colors = {
-    success: 'bg-green-500/90 text-white border-green-400',
-    error: 'bg-red-500/90 text-white border-red-400',
-    warning: 'bg-yellow-500/90 text-white border-yellow-400',
-    info: 'bg-blue-500/90 text-white border-blue-400',
+    success: 'bg-mint text-ink',
+    error: 'bg-cherry text-white',
+    warning: 'bg-sun text-ink',
+    info: 'bg-powder text-ink',
   };
 
   return (
@@ -77,7 +77,7 @@ function ToastItem({ toast, onClose }) {
       className={`
         ${colors[toast.type] || colors.info}
         pointer-events-auto
-        px-4 py-3 rounded-lg shadow-lg border backdrop-blur-sm
+        px-4 py-3 rounded-2xl border-2 border-ink shadow-hard-sm
         flex items-center gap-3 min-w-[300px] max-w-md
         animate-slide-in-right
       `}
@@ -85,7 +85,7 @@ function ToastItem({ toast, onClose }) {
       <div className="flex-shrink-0">{icons[toast.type] || icons.info}</div>
       <div className="flex-1">
         {toast.title && <div className="font-semibold text-sm">{toast.title}</div>}
-        <div className="text-sm opacity-90">{toast.message}</div>
+        <div className="text-sm font-medium">{toast.message}</div>
       </div>
       <button
         onClick={onClose}

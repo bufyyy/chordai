@@ -11,7 +11,7 @@ export const SONG_TEMPLATES = [
   {
     id: 'pop',
     name: 'Pop Song',
-    summary: 'Intro · Verse · Chorus · Bridge · Chorus · Outro',
+    summary: 'Intro, verse, chorus, bridge, chorus, outro',
     sections: [
       { name: 'intro', length: 2 },
       { name: 'verse', length: 4 },
@@ -24,7 +24,7 @@ export const SONG_TEMPLATES = [
   {
     id: 'verse-chorus',
     name: 'Verse / Chorus',
-    summary: 'Verse · Chorus · Verse · Chorus',
+    summary: 'Verse, chorus, verse, chorus',
     sections: [
       { name: 'verse', length: 4 },
       { name: 'chorus', length: 4 },
@@ -35,7 +35,7 @@ export const SONG_TEMPLATES = [
   {
     id: 'ballad',
     name: 'Ballad',
-    summary: 'Intro · Verse · Chorus · Bridge · Outro',
+    summary: 'Intro, verse, chorus, bridge, outro',
     sections: [
       { name: 'intro', length: 2 },
       { name: 'verse', length: 4 },
@@ -46,14 +46,15 @@ export const SONG_TEMPLATES = [
   },
 ];
 
+// `tile` colours the chord cards of that section; `pill` is the matching label chip.
 const SECTION_STYLES = {
-  intro: { label: 'Intro', pill: 'bg-teal-500/20 text-teal-300 border-teal-400/30' },
-  verse: { label: 'Verse', pill: 'bg-blue-500/20 text-blue-300 border-blue-400/30' },
-  chorus: { label: 'Chorus', pill: 'bg-purple-500/20 text-purple-300 border-purple-400/30' },
-  bridge: { label: 'Bridge', pill: 'bg-amber-500/20 text-amber-300 border-amber-400/30' },
-  outro: { label: 'Outro', pill: 'bg-teal-500/20 text-teal-300 border-teal-400/30' },
-  other: { label: 'Section', pill: 'bg-gray-500/20 text-gray-300 border-gray-400/30' },
-  any: { label: 'Any', pill: 'bg-gray-500/20 text-gray-300 border-gray-400/30' },
+  intro: { label: 'Intro', tile: 'bg-powder', pill: 'bg-powder text-ink border-ink' },
+  verse: { label: 'Verse', tile: 'bg-mint', pill: 'bg-mint text-ink border-ink' },
+  chorus: { label: 'Chorus', tile: 'bg-sun', pill: 'bg-sun text-ink border-ink' },
+  bridge: { label: 'Bridge', tile: 'bg-blush', pill: 'bg-blush text-ink border-ink' },
+  outro: { label: 'Outro', tile: 'bg-powder', pill: 'bg-powder text-ink border-ink' },
+  other: { label: 'Section', tile: 'bg-white', pill: 'bg-white text-ink border-ink' },
+  any: { label: 'Any', tile: 'bg-white', pill: 'bg-white text-ink border-ink' },
 };
 
 export const sectionStyle = (name) =>

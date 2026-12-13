@@ -142,7 +142,7 @@ const InputForm = () => {
 
     } catch (error) {
       console.error('Error generating progression:', error);
-      alert('Failed to generate progression. Please try again.');
+      addToast({ type: 'error', message: 'Failed to generate progression. Please try again.' });
     } finally {
       setIsGenerating(false);
     }
@@ -244,61 +244,64 @@ const InputForm = () => {
     openAbTest(seed);
   };
 
+  const selectedTemplate = SONG_TEMPLATES.find((t) => t.id === songTemplateId);
+  const capitalize = (v) => v.charAt(0).toUpperCase() + v.slice(1);
+
   return (
-    <div className="glass rounded-2xl p-6 shadow-xl">
-      <h2 className="text-2xl font-bold mb-6 gradient-text">Create Your Progression</h2>
+    <div className="panel">
+      <h2 className="font-display text-2xl mb-6">Make a progression</h2>
 
-      <div className="space-y-6">
-
-        {/* Start Chord Input */}
+      <div className="space-y-5">
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
-            Start Chord <span className="text-xs text-gray-500">(Optional)</span>
+          <label htmlFor="start-chord" className="label">
+            Start chord <span className="font-normal text-ink/70">(optional)</span>
           </label>
           <input
+            id="start-chord"
             type="text"
             value={startChord}
             onChange={(e) => setStartChord(e.target.value)}
-            placeholder="e.g. C, Am, G7 (Empty = Random)"
-            className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all placeholder-gray-600"
+            placeholder="C, Am, G7… empty picks one at random"
+            className="field"
             disabled={isGenerating}
           />
         </div>
 
-        {/* Genre & Section Selection */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">Genre</label>
+            <label htmlFor="genre" className="label">Genre</label>
             <select
+              id="genre"
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+              className="field"
               disabled={isGenerating}
             >
               {availableGenres.length > 0 ? (
                 availableGenres.map((g) => (
                   <option key={g} value={g}>
-                    {g.charAt(0).toUpperCase() + g.slice(1)}
+                    {capitalize(g)}
                   </option>
                 ))
               ) : (
-                <option>Loading genres...</option>
+                <option>Loading genres…</option>
               )}
             </select>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">Section</label>
+            <label htmlFor="section" className="label">Section</label>
             <select
+              id="section"
               value={section}
               onChange={(e) => setSection(e.target.value)}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+              className="field"
               disabled={isGenerating}
             >
               {availableSections.length > 0 ? (
                 availableSections.map((s) => (
                   <option key={s} value={s}>
-                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                    {capitalize(s)}
                   </option>
                 ))
               ) : (
@@ -308,21 +311,22 @@ const InputForm = () => {
           </div>
         </div>
 
-        {/* Adventure Slider */}
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-2">
-            Adventure: <span className="text-purple-400">{adventure}%</span>
+          <label htmlFor="adventure" className="label flex justify-between">
+            <span>Adventure</span>
+            <span className="tabular-nums">{adventure}%</span>
           </label>
           <input
+            id="adventure"
             type="range"
             min="0"
             max="100"
             value={adventure}
             onChange={(e) => setAdventure(Number(e.target.value))}
-            className="w-full h-2 bg-gray-700 rounded-lg appearance-none cursor-pointer slider"
+            className="slider"
             disabled={isGenerating}
           />
-          <div className="flex justify-between text-xs text-gray-500 mt-1">
+          <div className="flex justify-between text-xs text-ink/70 mt-1">
             <span>Safe</span>
             <span>Natural</span>
             <span>Experimental</span>
@@ -332,86 +336,64 @@ const InputForm = () => {
             onClick={handleOpenAbTest}
             disabled={isGenerating}
             data-testid="open-ab-test"
-            className="mt-3 w-full py-2 rounded-lg text-sm font-semibold text-purple-200 bg-purple-500/10 border border-purple-500/30 hover:bg-purple-500/20 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+            className="btn w-full mt-3 text-sm"
           >
-            ⚖️ A/B Test: hear Safe vs Experimental
+            Compare safe vs. experimental
           </button>
         </div>
 
-        {/* Count & Octave */}
         <div className="grid grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">Count</label>
+            <label htmlFor="count" className="label">Chords</label>
             <input
+              id="count"
               type="number"
               min="1"
               max="16"
               value={count}
               onChange={(e) => setCount(Number(e.target.value))}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+              className="field"
               disabled={isGenerating}
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">Octave</label>
+            <label htmlFor="octave" className="label">Octave</label>
             <input
+              id="octave"
               type="number"
               min="1"
               max="7"
               value={octave}
               onChange={(e) => setOctave(Number(e.target.value))}
-              className="w-full px-4 py-3 bg-gray-800 border border-gray-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
+              className="field"
               disabled={isGenerating}
             />
           </div>
         </div>
 
-        {/* Generate Button */}
         <button
           onClick={handleGenerate}
           disabled={isGenerating}
-          className={`w-full py-4 rounded-lg font-semibold text-white transition-all duration-300 ${isGenerating
-            ? 'bg-gray-700 cursor-not-allowed'
-            : 'bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 shadow-lg hover:shadow-xl transform hover:scale-105'
-            }`}
+          className="btn btn-primary w-full py-4 text-lg"
         >
           {isGenerating ? (
-            <div className="flex items-center justify-center">
-              <svg
-                className="animate-spin h-5 w-5 mr-3"
-                xmlns="http://www.w3.org/2000/svg"
-                fill="none"
-                viewBox="0 0 24 24"
-              >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
-                />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"
-                />
+            <>
+              <svg className="animate-spin h-5 w-5" fill="none" viewBox="0 0 24 24" aria-hidden="true">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
               </svg>
-              Generating...
-            </div>
+              Generating…
+            </>
           ) : (
-            'Generate Progression'
+            'Generate progression'
           )}
         </button>
 
-        {/* Full Song Builder */}
-        <div className="rounded-lg border border-purple-500/30 bg-purple-500/5 p-4">
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-sm font-semibold text-purple-200">🎵 Build a Full Song</span>
-          </div>
-          <p className="text-xs text-gray-400 mb-3">
-            Generates a complete structure — each section conditioned on its own type.
+        <div className="rounded-2xl bg-powder/40 p-4">
+          <h3 className="font-semibold">Build a full song</h3>
+          <p className="text-sm mt-1 mb-3">
+            Every section is generated with its own section type, in one key.
           </p>
           <div className="flex gap-2">
             <select
@@ -419,7 +401,7 @@ const InputForm = () => {
               onChange={(e) => setSongTemplateId(e.target.value)}
               disabled={isGenerating}
               aria-label="Song structure template"
-              className="flex-1 min-w-0 px-3 py-2.5 bg-gray-800 border border-gray-700 rounded-lg text-white text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all"
+              className="field flex-1 min-w-0 py-2 text-sm"
             >
               {SONG_TEMPLATES.map((t) => (
                 <option key={t.id} value={t.id}>
@@ -428,28 +410,15 @@ const InputForm = () => {
               ))}
             </select>
             <button
-              onClick={() => handleGenerateSong(SONG_TEMPLATES.find((t) => t.id === songTemplateId))}
+              onClick={() => handleGenerateSong(selectedTemplate)}
               disabled={isGenerating}
               data-testid="generate-song"
-              className={`shrink-0 px-4 py-2.5 rounded-lg font-semibold text-white text-sm transition-all duration-300 ${
-                isGenerating
-                  ? 'bg-gray-700 cursor-not-allowed'
-                  : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 shadow-lg hover:shadow-xl'
-              }`}
+              className="btn shrink-0 text-sm"
             >
-              Generate Song
+              Generate song
             </button>
           </div>
-          <p className="text-[11px] text-gray-500 mt-2">
-            {SONG_TEMPLATES.find((t) => t.id === songTemplateId)?.summary}
-          </p>
-        </div>
-
-        {/* Info */}
-        <div className="p-4 bg-blue-500/10 border border-blue-500/20 rounded-lg">
-          <p className="text-sm text-blue-300">
-            <span className="font-semibold">💡 Tip:</span> Use the Adventure slider to control how unpredictable the AI should be.
-          </p>
+          <p className="text-xs mt-2">{selectedTemplate?.summary}</p>
         </div>
       </div>
     </div>

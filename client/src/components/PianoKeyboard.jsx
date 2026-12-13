@@ -67,16 +67,16 @@ function PianoKeyboard({ activeMidi = [], baseMidi = 48 }) {
             width={whiteW - 1}
             height={viewH}
             rx={3}
-            stroke="#0f172a"
+            stroke="#18352A"
             strokeWidth={1}
-            className={`transition-colors duration-150 ${k.active ? 'fill-blue-400' : 'fill-gray-200'}`}
+            className={`transition-colors duration-150 ${k.active ? 'fill-flame' : 'fill-white'}`}
           />
           {k.active && (
             <text
               x={k.x + whiteW / 2}
               y={viewH - 10}
               textAnchor="middle"
-              className="fill-white font-semibold"
+              className="fill-ink font-semibold"
               style={{ fontSize: 9 }}
             >
               {PITCH_NAMES[k.pc]}
@@ -92,7 +92,7 @@ function PianoKeyboard({ activeMidi = [], baseMidi = 48 }) {
           width={blackW}
           height={blackH}
           rx={2}
-          className={`transition-colors duration-150 ${k.active ? 'fill-purple-500' : 'fill-gray-900'}`}
+          className={`transition-colors duration-150 ${k.active ? 'fill-flame' : 'fill-ink'}`}
         />
       ))}
     </svg>
