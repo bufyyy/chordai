@@ -15,7 +15,7 @@ export default {
       },
       fontFamily: {
         display: ['"Bagel Fat One"', 'system-ui', 'sans-serif'],
-        sans: ['Archivo', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
+        sans: ['Gabarito', 'system-ui', '-apple-system', 'Segoe UI', 'sans-serif'],
       },
       boxShadow: {
         hard: '4px 4px 0 0 #18352A',
