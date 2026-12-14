@@ -139,6 +139,23 @@ describe('exportUtils', () => {
       expect(result.metadata.source).toBe('shared_url');
     });
 
+    it('should round-trip chords, durations, genre and octave through a share URL', () => {
+      window.location = { origin: 'https://chordai.app', search: '' };
+      const url = generateShareUrl({
+        chords: ['C#m7', 'Ab', 'Ebmaj7'],
+        durations: [2, 4, 8],
+        metadata: { genre: 'hip hop', octave: 3 },
+      });
+      window.location.search = url.slice(url.indexOf('?'));
+
+      const result = decodeProgressionFromUrl();
+
+      expect(result.chords).toEqual(['C#m7', 'Ab', 'Ebmaj7']);
+      expect(result.durations).toEqual([2, 4, 8]);
+      expect(result.metadata.genre).toBe('hip hop');
+      expect(result.metadata.octave).toBe(3);
+    });
+
     it('should return null when no parameter present', () => {
       window.location.search = '';
 

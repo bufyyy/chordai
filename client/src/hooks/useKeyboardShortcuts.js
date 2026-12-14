@@ -11,15 +11,19 @@ function useKeyboardShortcuts(shortcuts) {
       // if a higher-priority capture listener handled Escape and prevented default,
       // skip all shortcut actions in this global handler.
       if (event.defaultPrevented) return;
-      // Ignore if user is typing in an input
-      const isInputFocused =
-        event.target.tagName === 'INPUT' ||
-        event.target.tagName === 'TEXTAREA' ||
-        event.target.isContentEditable;
-
-      if (isInputFocused) return;
+      const { target } = event;
+      // Form fields own every key (typing, opening a select with Space).
+      const isFormField =
+        ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) || target.isContentEditable;
+      if (isFormField) return;
 
       const key = event.key.toLowerCase();
+
+      // Space/Enter on a focused button or link activates it natively; also
+      // firing a shortcut would run two actions for one key press.
+      if ((key === ' ' || key === 'enter') && target.closest?.('button, a[href], summary, [role="button"]')) {
+        return;
+      }
       const ctrl = event.ctrlKey || event.metaKey;
       const shift = event.shiftKey;
       const alt = event.altKey;

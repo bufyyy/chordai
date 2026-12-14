@@ -485,11 +485,13 @@ export class AudioEngine {
     }
     const totalBeats = currentBeat;
 
-    // Create variable-timing part (per-chord beats)
+    // Create variable-timing part (per-chord beats). Part converts event times
+    // to ticks, so tempo changes mid-playback move the events; note lengths and
+    // the end-of-playback timer below are therefore computed from the live BPM.
     this.sequence = new Tone.Part(
       (time, event) => {
         const midiNotes = this.chordToMidi(event.chord, octave);
-        const chordSeconds = secondsPerBeat * event.beats;
+        const chordSeconds = (60 / Tone.Transport.bpm.value) * event.beats;
 
         if (arpeggio && midiNotes.length > 0) {
           // Roll the chord tones across its duration, ascending. At least one
@@ -519,6 +521,20 @@ export class AudioEngine {
             this.onChordChange(event.index);
           }
         }, time);
+
+        // The last chord of a pass arms the end of playback, unless looping
+        // (checked again when it fires, since loop can be toggled meanwhile).
+        if (event.index === chords.length - 1 && !this.isLooping) {
+          clearTimeout(this.playbackStopTimeout);
+          const untilEndMs = (time - Tone.immediate() + chordSeconds) * 1000 + 500;
+          this.playbackStopTimeout = setTimeout(() => {
+            if (!this.isPlaying || this.isLooping) return;
+            this.stop();
+            if (this.onPlaybackEnd) {
+              this.onPlaybackEnd();
+            }
+          }, untilEndMs);
+        }
       },
       events
     );
@@ -526,17 +542,6 @@ export class AudioEngine {
     this.sequence.loop = loop;
     this.sequence.loopEnd = totalBeats * secondsPerBeat;
     this.sequence.start(0);
-
-    if (!loop && events.length > 0) {
-      const stopDelayMs = (60 / tempo) * totalBeats * 1000 + 500;
-      this.playbackStopTimeout = setTimeout(() => {
-        if (!this.isPlaying) return;
-        this.stop();
-        if (this.onPlaybackEnd) {
-          this.onPlaybackEnd();
-        }
-      }, stopDelayMs);
-    }
 
     Tone.Transport.start();
   }

@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react';
 import modelService from '../services/modelService';
 import { getAudioEngine } from '../services/audioEngine';
 import useStore from '../store/useStore';
+import useModal from '../hooks/useModal';
 
 /**
  * Adventure A/B test: generates two progressions from the SAME seed chord,
@@ -48,6 +49,7 @@ function AdventureCompare() {
   const [pairs, setPairs] = useState(null);
   const [loading, setLoading] = useState(false);
   const [playing, setPlaying] = useState(null); // { side, index }
+  const dialogRef = useModal(isOpen);
 
   const restoreEngine = useCallback(() => {
     const engine = getAudioEngine();
@@ -155,9 +157,12 @@ function AdventureCompare() {
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-ink/50 animate-fade-in" onClick={handleClose}>
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label="Adventure A/B test"
-        className="bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
+        className="outline-none bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-3xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="p-6 flex items-start justify-between gap-4">

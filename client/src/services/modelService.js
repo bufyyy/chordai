@@ -1,6 +1,9 @@
 import * as tf from '@tensorflow/tfjs';
-import { Chord, Note, Interval } from '@tonaljs/tonal';
-import { toRomanNumerals as tonalChordListToRoman } from '@tonaljs/progression';
+import { Chord, Note, Progression } from '@tonaljs/tonal';
+
+// The vocabulary spells each pitch class one way (C#, Eb, F#, Ab, Bb), so every
+// other spelling (Db, D#, Gb, G#, A#) must be mapped onto it before lookup.
+const VOCAB_ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 class ModelService {
   constructor() {
@@ -309,56 +312,28 @@ class ModelService {
   }
 
   /**
-   * Transpose a single chord (raw vocabulary token) by semitones; returns raw token.
+   * Respell a chord with the vocabulary's root spelling, shifted by `semitones`:
+   * "Db" → "C#", "g#m" → "Abm", ("A", -1) → "Ab". Returns null if there is no root.
    */
-  simplifyNoteName(noteName) {
-    if (!noteName) return noteName;
-    const avoid = new Set(['Cb', 'Fb', 'E#', 'B#']);
-    if (noteName.includes('bb') || noteName.includes('##') || avoid.has(noteName)) {
-      return Note.enharmonic(noteName) || noteName;
-    }
-    return noteName;
+  normalizeChord(chord, semitones = 0) {
+    const m = typeof chord === 'string' && chord.trim().match(/^([A-Ga-g])([#b♯♭]?)(.*)$/);
+    if (!m) return null;
+    const root = m[1].toUpperCase() + m[2].replace('♯', '#').replace('♭', 'b');
+    return VOCAB_ROOTS[(((Note.chroma(root) + semitones) % 12) + 12) % 12] + m[3];
+  }
+
+  /** The chord as a vocabulary token, or null if the model doesn't know it. */
+  toVocabToken(chord) {
+    if (typeof chord !== 'string') return null;
+    const token = this.normalizeChord(this.formatChordForDisplay(chord.trim()));
+    return token && this.mappings && Object.hasOwn(this.mappings, token) && !token.startsWith('<')
+      ? token
+      : null;
   }
 
   transposeChord(rawChord, semitones) {
     if (!rawChord || semitones === 0) return rawChord;
-    const display = this.formatChordForDisplay(rawChord);
-    const info = Chord.get(display);
-
-    let newDisplay;
-    if (info && info.tonic) {
-      const newTonic = this.simplifyNoteName(
-        Note.transpose(info.tonic, Interval.fromSemitones(semitones))
-      );
-      newDisplay = newTonic + display.slice(info.tonic.length);
-    } else {
-      const m = display.match(/^([A-G][#b]?)/);
-      if (!m) return rawChord;
-      const newTonic = this.simplifyNoteName(
-        Note.transpose(m[1], Interval.fromSemitones(semitones))
-      );
-      newDisplay = newTonic + display.slice(m[1].length);
-    }
-
-    const transposedRaw = this.displayToRawToken(newDisplay);
-
-    // Keep progression tokens vocabulary-safe to avoid PAD fallback degradation later.
-    if (
-      this.mappings &&
-      Object.prototype.hasOwnProperty.call(this.mappings, transposedRaw)
-    ) {
-      return transposedRaw;
-    }
-    if (Array.isArray(this.chords) && this.chords.includes(transposedRaw)) {
-      return transposedRaw;
-    }
-
-    this.debugWarn('[DEBUG] Transposed chord not in vocabulary, keeping original:', {
-      from: rawChord,
-      attempted: transposedRaw,
-      semitones,
-    });
-    return rawChord;
+    return this.normalizeChord(this.formatChordForDisplay(rawChord), semitones) ?? rawChord;
   }
 
   getChroma(rawChord) {
@@ -493,7 +468,7 @@ class ModelService {
     const mode = m ? m[2].toLowerCase() : 'major';
     const displayChords = rawChords.map((c) => this.formatChordForDisplay(c));
     try {
-      const numerals = tonalChordListToRoman(tonic, displayChords);
+      const numerals = Progression.toRomanNumerals(tonic, displayChords);
       return displayChords.map((_, index) => {
         const rn = numerals?.[index];
         return rn && String(rn).trim() ? this.formatRomanNumeral(rn, mode) : '?';

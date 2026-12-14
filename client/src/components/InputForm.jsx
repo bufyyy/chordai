@@ -7,6 +7,7 @@ const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const InputForm = () => {
   const {
+    model,
     genre,
     section,
     adventure,
@@ -30,116 +31,75 @@ const InputForm = () => {
   const [startChord, setStartChord] = useState('');
   const [songTemplateId, setSongTemplateId] = useState(SONG_TEMPLATES[0].id);
 
-  const normalizeStartChord = (input) => {
-    if (!input) return '';
+  // Genres/sections come from the loaded vocabulary; re-read whenever the model
+  // (re)loads, and pull an unknown genre (e.g. "blues" from the library) back to one it knows.
+  useEffect(() => {
+    if (!model) return;
+    const genres = modelService.genres || [];
+    setAvailableGenres(genres);
+    setAvailableSections(modelService.sections || []);
+    if (genres.length && !genres.includes(genre)) {
+      setGenre(genres.includes('pop') ? 'pop' : genres[0]);
+    }
+  }, [model, genre, setGenre]);
 
-    const trimmed = input.trim();
-    if (!trimmed) return '';
-
-    const first = trimmed.charAt(0).toUpperCase();
-    const rest = trimmed.slice(1);
-    const normalizedCase = `${first}${rest}`;
-
-    // v3 vocabulary uses "#" natively (e.g., F#, C#), so keep the sharp as typed.
-    return normalizedCase;
+  // Seed chord: the typed chord respelled for the vocabulary (Db → C#), or a
+  // random pick when the field is empty. Warns and returns null if unknown.
+  const resolveSeed = (randomAdventure) => {
+    if (!startChord.trim()) return modelService.getRandomStartChord(randomAdventure);
+    const seed = modelService.toVocabToken(startChord);
+    if (!seed) {
+      addToast({
+        type: 'warning',
+        message: `"${startChord.trim()}" isn't in the model's vocabulary. Try C, Am, G7, Fmaj7, Bdim or Dsus4.`,
+      });
+    }
+    return seed;
   };
 
-  // Fetch genres on mount
-  useEffect(() => {
-    const fetchGenres = async () => {
-      try {
-        await modelService.loadModel();
-        if (modelService.genres && modelService.genres.length > 0) {
-          const genres = modelService.genres;
-          setAvailableGenres(genres);
-          if (!genres.includes(genre) && genres.length > 0) {
-            setGenre(genres[0]);
-          }
-        }
-        if (modelService.sections && modelService.sections.length > 0) {
-          setAvailableSections(modelService.sections);
-        }
-      } catch (error) {
-        console.error('Failed to load genres:', error);
-      }
+  // Shows one generation step. If the user loaded something else meanwhile
+  // (library, history, shared link), the run is abandoned: returns false.
+  const createStepWriter = () => {
+    let shown = null;
+    return (progression) => {
+      if (shown && useStore.getState().currentProgression !== shown) return false;
+      setCurrentProgression(progression);
+      shown = useStore.getState().currentProgression;
+      return true;
     };
-
-    fetchGenres();
-  }, [setGenre, genre]);
+  };
 
   const handleGenerate = async () => {
     if (isGenerating) return;
+    const seed = resolveSeed(adventure);
+    if (!seed) return;
 
     setIsGenerating(true);
-    setCurrentProgression({ chords: [], durations: [] });
     setDetectedKey(null);
+    const show = createStepWriter();
 
     try {
-      let currentChords = [];
-
-      // Determine Starting Chord
-      // If user provided input, use it. Otherwise, pick random.
-      let initialChord = normalizeStartChord(startChord);
-      if (!initialChord) {
-        initialChord = modelService.getRandomStartChord(adventure);
-      }
-
-      // Validate user-provided start chord against the loaded vocabulary.
-      if (startChord.trim()) {
-        const isValidStartChord = modelService.chords?.includes(initialChord);
-        if (!isValidStartChord) {
-          addToast({
-            type: 'warning',
-            message: 'Start chord not found in model vocabulary. Try a simpler chord (e.g., C, Am, G7).',
-          });
-          setIsGenerating(false);
-          return;
-        }
-      }
-
-      currentChords.push(initialChord);
-      let currentDurations = [4];
+      const chords = [seed];
+      const durations = [4];
       // predictions[i] holds the model's candidate list for chords[i]; the seed
       // chord (index 0) wasn't predicted, so its slot stays null.
-      let currentPredictions = [null];
+      const predictions = [null];
+      const metadata = { genre, section, adventure, octave };
 
-      // Update state immediately with the first chord
-      setCurrentProgression({
-        chords: [...currentChords],
-        durations: [...currentDurations],
-        predictions: [...currentPredictions],
-        metadata: { genre, section, adventure, octave }
-      });
-      await new Promise(r => setTimeout(r, 100));
+      if (!show({ chords: [...chords], durations: [...durations], predictions: [...predictions], metadata })) return;
+      await delay(100);
 
-      // Generation Loop
-      // We already have 1 chord. Generate 'count' MORE? Or 'count' TOTAL?
-      // User input usually implies "I want a 4 chord progression".
-      // So loop (count - 1) times.
-      const loops = Math.max(0, count - 1);
-
-      for (let i = 0; i < loops; i++) {
-        const { chord: nextChord, candidates } = await modelService.predictNextChord(
-          currentChords, genre, adventure, section
-        );
-        currentChords.push(nextChord);
-        currentDurations.push(4);
-        currentPredictions.push(candidates);
-
-        setCurrentProgression({
-          chords: [...currentChords],
-          durations: [...currentDurations],
-          predictions: [...currentPredictions],
-          metadata: { genre, section, adventure, octave }
-        });
-
-        await new Promise(r => setTimeout(r, 100));
+      // `count` is the total length, and the seed is already one of them.
+      for (let i = 0; i < count - 1; i++) {
+        const { chord, candidates } = await modelService.predictNextChord(chords, genre, adventure, section);
+        chords.push(chord);
+        durations.push(4);
+        predictions.push(candidates);
+        if (!show({ chords: [...chords], durations: [...durations], predictions: [...predictions], metadata })) return;
+        await delay(100);
       }
 
-      // Detect Key
-      const detectedKey = modelService.detectKey(currentChords);
-      setDetectedKey(detectedKey);
-
+      setDetectedKey(modelService.detectKey(chords));
     } catch (error) {
       console.error('Error generating progression:', error);
       addToast({ type: 'error', message: 'Failed to generate progression. Please try again.' });
@@ -153,41 +113,27 @@ const InputForm = () => {
   // carries across boundaries so the song flows and stays in one key.
   const handleGenerateSong = async (template) => {
     if (isGenerating || !template) return;
+    const seed = resolveSeed(adventure);
+    if (!seed) return;
 
     setIsGenerating(true);
-    setCurrentProgression({ chords: [], durations: [] });
     setDetectedKey(null);
+    const show = createStepWriter();
 
     try {
-      // Seed chord: validated user input or an adventure-based random pick.
-      let seed = normalizeStartChord(startChord);
-      if (seed) {
-        if (!modelService.chords?.includes(seed)) {
-          addToast({
-            type: 'warning',
-            message: 'Start chord not found in model vocabulary. Try a simpler chord (e.g., C, Am, G7).',
-          });
-          setIsGenerating(false);
-          return;
-        }
-      } else {
-        seed = modelService.getRandomStartChord(adventure);
-      }
-
       const chords = [];
       const durations = [];
       const predictions = [];
       const sections = [];
 
-      const pushUpdate = (sectionName, producedInSection) => {
-        setCurrentProgression({
+      const pushUpdate = (sectionName, producedInSection) =>
+        show({
           chords: [...chords],
           durations: [...durations],
           predictions: [...predictions],
           sections: [...sections, { name: sectionName, length: producedInSection }],
           metadata: { genre, adventure, octave, songForm: template.name },
         });
-      };
 
       for (const sec of template.sections) {
         let produced = 0;
@@ -198,7 +144,7 @@ const InputForm = () => {
           durations.push(4);
           predictions.push(null);
           produced = 1;
-          pushUpdate(sec.name, produced);
+          if (!pushUpdate(sec.name, produced)) return;
           await delay(80);
         }
 
@@ -210,7 +156,7 @@ const InputForm = () => {
           durations.push(4);
           predictions.push(candidates);
           produced += 1;
-          pushUpdate(sec.name, produced);
+          if (!pushUpdate(sec.name, produced)) return;
           await delay(80);
         }
 
@@ -226,22 +172,11 @@ const InputForm = () => {
     }
   };
 
-  // Open the Adventure A/B test using a fixed seed (validated user input or a
-  // random pick) so both compared progressions start from the same chord.
+  // Open the Adventure A/B test using a fixed seed so both compared
+  // progressions start from the same chord.
   const handleOpenAbTest = () => {
-    let seed = normalizeStartChord(startChord);
-    if (seed) {
-      if (!modelService.chords?.includes(seed)) {
-        addToast({
-          type: 'warning',
-          message: 'Start chord not found in model vocabulary. Try a simpler chord (e.g., C, Am, G7).',
-        });
-        return;
-      }
-    } else {
-      seed = modelService.getRandomStartChord(50);
-    }
-    openAbTest(seed);
+    const seed = resolveSeed(50);
+    if (seed) openAbTest(seed);
   };
 
   const selectedTemplate = SONG_TEMPLATES.find((t) => t.id === songTemplateId);

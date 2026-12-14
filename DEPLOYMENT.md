@@ -352,29 +352,10 @@ lighthouse https://your-app.vercel.app --view
 
 ## 🔄 CI/CD with GitHub Actions
 
-GitHub Actions workflow already configured in `.github/workflows/deploy.yml`
-
-**Triggers:**
-- Push to `main` branch → Deploy to production
-- Pull request → Run tests only
-
-**Steps:**
-1. Run tests
-2. Build app
-3. Deploy to Vercel
-4. Run Lighthouse
-5. Send notifications
-
-### Required Secrets
-
-Add in GitHub repo: Settings > Secrets and variables > Actions
-
-```
-VERCEL_TOKEN          # From vercel.com/account/tokens
-VERCEL_ORG_ID         # From vercel.json after first deploy
-VERCEL_PROJECT_ID     # From vercel.json after first deploy
-SLACK_WEBHOOK         # (Optional) For notifications
-```
+`.github/workflows/ci.yml` runs lint, unit tests and a production build on every
+push and pull request to `main`. It does not deploy: Vercel's Git integration
+(project root directory: `client`) builds and publishes `main` by itself, so no
+GitHub secrets are needed.
 
 ---
 

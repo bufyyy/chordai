@@ -12,6 +12,7 @@ import {
 } from '../utils/storage';
 import useStore from '../store/useStore';
 import { getAudioEngine } from '../services/audioEngine';
+import useModal from '../hooks/useModal';
 
 /**
  * Settings panel component
@@ -22,6 +23,7 @@ function Settings({ isOpen, onClose }) {
   const [settings, setSettings] = useState(getSettings());
   const [storageUsage, setStorageUsage] = useState('0');
   const [activeTab, setActiveTab] = useState('general');
+  const dialogRef = useModal(isOpen);
 
   useEffect(() => {
     if (isOpen) {
@@ -143,9 +145,12 @@ function Settings({ isOpen, onClose }) {
   return (
     <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label="Settings"
-        className="bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
+        className="outline-none bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
       >
         <div className="p-6 pb-4 flex items-center justify-between">
           <h2 className="font-display text-3xl">Settings</h2>

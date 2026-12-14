@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { isOnboardingCompleted, completeOnboarding } from '../utils/storage';
+import useModal from '../hooks/useModal';
 
 /**
  * Tutorial/Onboarding component
@@ -8,6 +9,7 @@ import { isOnboardingCompleted, completeOnboarding } from '../utils/storage';
 function Tutorial() {
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
+  const dialogRef = useModal(isOpen);
 
   useEffect(() => {
     // Show tutorial if not completed
@@ -120,9 +122,12 @@ function Tutorial() {
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
       <div
+        ref={dialogRef}
+        tabIndex={-1}
         role="dialog"
+        aria-modal="true"
         aria-label="Tutorial"
-        className="bg-white rounded-[28px] border-2 border-ink shadow-hard p-8 max-w-lg w-full animate-scale-in"
+        className="outline-none bg-white rounded-[28px] border-2 border-ink shadow-hard p-8 max-w-lg w-full animate-scale-in"
       >
         <div className="flex items-center justify-between mb-8">
           <div className="flex gap-2">

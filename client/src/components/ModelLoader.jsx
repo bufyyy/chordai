@@ -72,11 +72,8 @@ const ModelLoader = () => {
 
     } catch (error) {
       console.error('Error loading model:', error);
-
-      // Fall back to demo mode so the app remains usable when model files fail to load.
-      setModel('DEMO_MODE');
-      setPreprocessor(null);
-      setModelError(null);
+      // Nothing can be generated without the model: show the error screen with Retry.
+      setModelError(error?.message || 'Check your connection and try again.');
       setModelLoading(false);
     }
   };

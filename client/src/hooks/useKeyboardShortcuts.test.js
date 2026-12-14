@@ -212,4 +212,29 @@ describe('useKeyboardShortcuts', () => {
     expect(action1).toHaveBeenCalledTimes(1);
     expect(action2).not.toHaveBeenCalled();
   });
+
+  it('leaves Space to a focused select or button but still fires other keys there', () => {
+    const play = vi.fn();
+    const library = vi.fn();
+    renderHook(() =>
+      useKeyboardShortcuts([
+        { key: ' ', action: play },
+        { key: 'l', action: library },
+      ]),
+    );
+
+    for (const tag of ['select', 'button']) {
+      const el = document.createElement(tag);
+      document.body.appendChild(el);
+      el.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+      document.body.removeChild(el);
+    }
+    expect(play).not.toHaveBeenCalled();
+
+    const button = document.createElement('button');
+    document.body.appendChild(button);
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'l', bubbles: true }));
+    document.body.removeChild(button);
+    expect(library).toHaveBeenCalledTimes(1);
+  });
 });

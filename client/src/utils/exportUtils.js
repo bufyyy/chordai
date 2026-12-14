@@ -28,7 +28,7 @@ export function exportAsTxt(progression) {
   }
 
   text += '\n=== Generated with ChordAI ===\n';
-  text += 'https://chordai.app\n';
+  text += 'https://chordai.vercel.app\n';
 
   return text;
 }
@@ -79,15 +79,16 @@ export function downloadAsJson(progression) {
  */
 export function generateShareUrl(progression) {
   try {
+    const metadata = progression.metadata || {};
     const data = {
       c: progression.chords,
-      g: progression.metadata.genre,
-      m: progression.metadata.mood,
-      k: progression.metadata.key,
-      s: progression.metadata.scaleType,
+      d: progression.durations,
+      g: metadata.genre,
+      o: metadata.octave,
     };
 
-    const encoded = btoa(JSON.stringify(data));
+    // base64 may contain "+" and "/", which a query string would mangle.
+    const encoded = encodeURIComponent(btoa(JSON.stringify(data)));
     const baseUrl = window.location.origin;
     return `${baseUrl}?p=${encoded}`;
   } catch (error) {
@@ -109,8 +110,10 @@ export function decodeProgressionFromUrl() {
     const decoded = JSON.parse(atob(encoded));
     return {
       chords: decoded.c,
+      durations: decoded.d,
       metadata: {
         genre: decoded.g,
+        octave: decoded.o,
         mood: decoded.m,
         key: decoded.k,
         scaleType: decoded.s,
@@ -282,7 +285,7 @@ export function exportAsPng(progression) {
   // Footer
   ctx.fillStyle = '#64748b';
   ctx.font = '18px sans-serif';
-  ctx.fillText('Generated with ChordAI  •  chordai.app', width / 2, height - 40);
+  ctx.fillText('Generated with ChordAI  •  chordai.vercel.app', width / 2, height - 40);
 
   // Download
   canvas.toBlob((blob) => {
@@ -380,7 +383,7 @@ export function exportAsPdf(progression) {
   ctx.font = '40px sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('Generated with ChordAI', width / 2, height - 200);
-  ctx.fillText('https://chordai.app', width / 2, height - 120);
+  ctx.fillText('https://chordai.vercel.app', width / 2, height - 120);
 
   // Export as real PDF
   const pdf = new jsPDF({

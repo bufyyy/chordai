@@ -13,15 +13,17 @@ import useStore from './store/useStore';
 import useKeyboardShortcuts from './hooks/useKeyboardShortcuts';
 import { getAudioEngine } from './services/audioEngine';
 import { getSettings } from './utils/storage';
+import { decodeProgressionFromUrl } from './utils/exportUtils';
+import modelService from './services/modelService';
 
 function App() {
   const {
-    isModelLoading,
     model,
     isSettingsOpen,
     isLibraryOpen,
     isSidebarOpen,
     isChordPickerOpen,
+    isAbTestOpen,
     setSettingsOpen,
     setLibraryOpen,
     setSidebarOpen,
@@ -35,14 +37,13 @@ function App() {
     setTempo,
     octave,
     setGenre,
-    setOctave,
-    setCount,
-    setDetectedKey,
-    setCurrentProgression,
+    loadProgression,
     setCurrentChordIndex,
   } = useStore();
 
-  const isDemoMode = model === 'DEMO_MODE';
+  // A modal (or the chord picker) owns the keyboard and the page behind it.
+  const isModalOpen = isSettingsOpen || isLibraryOpen || isAbTestOpen;
+  const shortcutsPaused = isModalOpen || isChordPickerOpen;
 
   // Hydrate settings on app load (e.g., default tempo)
   useEffect(() => {
@@ -108,16 +109,22 @@ function App() {
     if (isChordPickerOpen) return;
     setSettingsOpen(false);
     setLibraryOpen(false);
-  }, [isChordPickerOpen, setLibraryOpen, setSettingsOpen]);
+    setSidebarOpen(false);
+  }, [isChordPickerOpen, setLibraryOpen, setSettingsOpen, setSidebarOpen]);
 
   const shortcuts = useMemo(
     () => [
-      { key: ' ', action: handleSpaceShortcut },
-      { key: 'l', action: handleLibraryShortcut },
-      { key: 's', ctrl: true, action: handleSettingsShortcut },
+      ...(shortcutsPaused
+        ? []
+        : [
+            { key: ' ', action: handleSpaceShortcut },
+            { key: 'l', action: handleLibraryShortcut },
+            { key: 's', ctrl: true, action: handleSettingsShortcut },
+          ]),
       { key: 'escape', action: handleEscapeShortcut },
     ],
     [
+      shortcutsPaused,
       handleEscapeShortcut,
       handleLibraryShortcut,
       handleSettingsShortcut,
@@ -128,77 +135,32 @@ function App() {
   // Keyboard shortcuts
   useKeyboardShortcuts(shortcuts);
 
-  // Check for shared progression in URL
+  // Load a progression shared via ?p=… once the vocabulary is there to check it.
   useEffect(() => {
-    const checkSharedProgression = async () => {
-      const params = new URLSearchParams(window.location.search);
-      if (params.has('p')) {
-        try {
-          const { decodeProgressionFromUrl } = await import('./utils/exportUtils');
-          const progression = decodeProgressionFromUrl();
+    if (!model) return;
+    const params = new URLSearchParams(window.location.search);
+    if (!params.has('p')) return;
 
-          if (progression) {
-            const { chords, metadata = {} } = progression;
+    const shared = decodeProgressionFromUrl();
+    params.delete('p');
+    const search = params.toString();
+    window.history.replaceState({}, '', window.location.pathname + (search ? `?${search}` : '') + window.location.hash);
 
-            // Shared URLs currently don't include octave, so fall back to the current setting.
-            const nextMetadata = {
-              ...metadata,
-              octave: metadata.octave ?? octave,
-            };
+    const chords = Array.isArray(shared?.chords)
+      ? shared.chords.slice(0, 32).map((chord) => modelService.toVocabToken(chord))
+      : [];
+    if (!chords.length || chords.includes(null)) {
+      addToast({ type: 'error', message: 'This share link is broken or contains unknown chords.' });
+      return;
+    }
 
-            // Update input + display state so the loaded progression shows immediately.
-            if (metadata.genre) setGenre(metadata.genre);
-            if (nextMetadata.octave) setOctave(nextMetadata.octave);
-            setCount(Array.isArray(chords) ? chords.length : 4);
-            setDetectedKey(metadata.key ?? null);
-            setCurrentChordIndex(-1);
-            setIsPlaying(false);
-            setCurrentProgression({
-              chords: Array.isArray(chords) ? chords : [],
-              metadata: nextMetadata,
-            });
-
-            addToast({
-              type: 'success',
-              message: 'Loaded shared progression!',
-            });
-
-            // Prevent re-processing if React re-renders the effect.
-            params.delete('p');
-            const newSearch = params.toString();
-            const newUrl =
-              window.location.pathname +
-              (newSearch ? `?${newSearch}` : '') +
-              window.location.hash;
-            window.history.replaceState({}, '', newUrl);
-          }
-        } catch (error) {
-          console.error('Failed to load shared progression:', error);
-        }
-      }
-    };
-
-    checkSharedProgression();
-  }, [
-    addToast,
-    octave,
-    setCount,
-    setDetectedKey,
-    setCurrentProgression,
-    setCurrentChordIndex,
-    setGenre,
-    setIsPlaying,
-    setOctave,
-  ]);
+    if (shared.metadata.genre) setGenre(shared.metadata.genre);
+    loadProgression({ chords, durations: shared.durations, metadata: shared.metadata });
+    addToast({ type: 'success', message: 'Loaded shared progression!' });
+  }, [model, addToast, loadProgression, setGenre]);
 
   return (
     <div className="min-h-screen">
-      {isDemoMode && !isModelLoading && (
-        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 animate-fade-in px-5 py-2 rounded-full bg-sun border-2 border-ink shadow-hard-sm text-sm font-semibold whitespace-nowrap">
-          Demo mode: the model didn&apos;t load, so progressions are mock data
-        </div>
-      )}
-
       {/* Global Components */}
       <Toast />
       <Tutorial />
@@ -208,7 +170,8 @@ function App() {
       <ModelLoader />
       <Sidebar isOpen={isSidebarOpen} onClose={() => setSidebarOpen(false)} />
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6">
+      {/* inert: while a modal is open, Tab and clicks cannot reach the page behind it. */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6" inert={isModalOpen ? '' : undefined}>
         <header className="pt-10 pb-10 flex flex-wrap items-end justify-between gap-6">
           <div>
             <h1 className="font-display text-6xl md:text-7xl leading-none">ChordAI</h1>
@@ -219,7 +182,7 @@ function App() {
           </div>
 
           <nav className="flex flex-wrap items-center gap-2">
-            {!isModelLoading && !isDemoMode && (
+            {model && (
               <span className="mr-2 flex items-center gap-2 text-sm font-semibold">
                 <span className="w-3 h-3 rounded-full bg-mint border-2 border-ink" />
                 Model Ready
