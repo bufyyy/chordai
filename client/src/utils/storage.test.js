@@ -249,11 +249,7 @@ describe('Storage Utils', () => {
 
   describe('Settings Management', () => {
     it('should save settings', () => {
-      const settings = {
-        theme: 'dark',
-        defaultGenre: 'rock',
-        defaultTempo: 140,
-      };
+      const settings = { defaultTempo: 140 };
 
       const result = saveSettings(settings);
       expect(result).toBe(true);
@@ -264,26 +260,23 @@ describe('Storage Utils', () => {
       const settings = getSettings();
 
       expect(settings).toBeDefined();
-      expect(settings.theme).toBe('dark');
-      expect(settings.defaultGenre).toBe('pop');
+      expect(settings.audioQuality).toBe('high');
       expect(settings.defaultTempo).toBe(120);
     });
 
     it('should get default settings', () => {
       const defaults = getDefaultSettings();
 
-      expect(defaults.theme).toBe('dark');
       expect(defaults.audioQuality).toBe('high');
-      expect(defaults.defaultKey).toBe('C');
       expect(defaults.autoSaveHistory).toBe(true);
     });
 
     it('should update individual setting', () => {
-      const result = updateSetting('theme', 'light');
+      const result = updateSetting('audioQuality', 'low');
       expect(result).toBe(true);
 
       const settings = getSettings();
-      expect(settings.theme).toBe('light');
+      expect(settings.audioQuality).toBe('low');
     });
   });
 
@@ -349,7 +342,9 @@ describe('Storage Utils', () => {
           },
         ],
         settings: {
-          theme: 'light',
+          defaultTempo: 90,
+          audioQuality: 7,
+          injected: '<script>',
         },
       };
 
@@ -358,6 +353,15 @@ describe('Storage Utils', () => {
 
       expect(getHistory().length).toBeGreaterThan(0);
       expect(getFavorites().length).toBeGreaterThan(0);
+      expect(getSettings()).toEqual({ audioQuality: 'high', defaultTempo: 90, autoSaveHistory: true });
+    });
+
+    it('should reject malformed backups without writing anything', () => {
+      for (const bad of [null, {}, { history: 'x' }, { favorites: [{ chords: [1] }] }, { history: [{}] }, { settings: 'x' }]) {
+        expect(importData(bad)).toBe(false);
+      }
+      expect(getHistory()).toHaveLength(0);
+      expect(getFavorites()).toHaveLength(0);
     });
 
     it('should clear all data', () => {

@@ -75,7 +75,7 @@ function App() {
 
     setIsPlaying(true);
     try {
-      const progressionOctave = currentProgression?.metadata?.octave ?? octave ?? 4;
+      const progressionOctave = currentProgression?.metadata?.octave ?? octave;
       await engine.playProgression(
         chords,
         tempo,
@@ -171,7 +171,7 @@ function App() {
       <Sidebar isOpen={isSidebarOpen} onClose={() => setSidebarOpen(false)} />
 
       {/* inert: while a modal is open, Tab and clicks cannot reach the page behind it. */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6" inert={isModalOpen ? '' : undefined}>
+      <div className="max-w-7xl mx-auto px-4 sm:px-6" inert={isModalOpen}>
         <header className="pt-10 pb-10 flex flex-wrap items-end justify-between gap-6">
           <div>
             <h1 className="font-display text-6xl md:text-7xl leading-none">ChordAI</h1>

@@ -106,7 +106,7 @@ const ChordCard = ({
         <span className="text-xs font-semibold opacity-70">Chord {index + 1}</span>
       </div>
 
-      <div className="font-display text-3xl leading-none break-words">
+      <div className="font-display text-3xl leading-none wrap-break-word">
         {modelService.formatChordWithSymbols(chord)}
         <span className="ml-0.5 align-sub font-sans text-sm font-semibold opacity-60">{octave}</span>
       </div>
@@ -166,7 +166,6 @@ const ProgressionDisplay = () => {
     currentChordIndex,
     isGenerating,
     isPlaying,
-    mood,
     addChord,
     removeChord,
     setChordDuration,
@@ -198,7 +197,7 @@ const ProgressionDisplay = () => {
     [chords, currentProgression?.durations]
   );
   const metadata = currentProgression?.metadata || {};
-  const { genre, octave } = metadata;
+  const { genre, octave, mood } = metadata;
 
   const resolvedRomanNumerals = useMemo(() => {
     if (!chords.length || !detectedKey) return null;
@@ -239,7 +238,7 @@ const ProgressionDisplay = () => {
   }, [chords, durations, genre, detectedKey, mood, octave, metadata.section]);
 
   const handleCopyProgression = () => {
-    const text = chords.map(c => modelService.formatChordForDisplay(c) + (octave ?? '')).join(' - ');
+    const text = chords.map((c) => modelService.formatChordForDisplay(c)).join(' - ');
     navigator.clipboard.writeText(text);
     addToast({ type: 'success', message: 'Copied to clipboard' });
   };
@@ -253,13 +252,17 @@ const ProgressionDisplay = () => {
     }
   };
 
-  const handleExportPdf = () => {
-    exportAsPdf({
-      chords,
-      metadata,
-      romanNumerals: currentProgression?.romanNumerals,
-    });
-    addToast({ type: 'success', message: 'PDF exported' });
+  const handleExportPdf = async () => {
+    try {
+      await exportAsPdf({
+        chords: chords.map((c) => modelService.formatChordForDisplay(c)),
+        metadata: { genre, key: detectedKey },
+        romanNumerals: resolvedRomanNumerals,
+      });
+      addToast({ type: 'success', message: 'PDF exported' });
+    } catch {
+      addToast({ type: 'error', message: 'Could not export the PDF' });
+    }
   };
 
   const handleChordReplace = useCallback((index, newChord) => {
@@ -353,7 +356,7 @@ const ProgressionDisplay = () => {
   const notation =
     showRomanNumerals && resolvedRomanNumerals?.length
       ? resolvedRomanNumerals
-      : chords.map((c) => modelService.formatChordForDisplay(c) + (octave ?? ''));
+      : chords.map((c) => modelService.formatChordForDisplay(c));
 
   if (chords.length === 0) {
     return (
@@ -606,7 +609,7 @@ const ProgressionDisplay = () => {
 
       <div className="mt-6 rounded-2xl bg-blush-soft px-5 py-4">
         <div className="text-sm text-ink/80 mb-1">Notation</div>
-        <div className="font-semibold text-lg break-words">| {notation.join(' | ')} |</div>
+        <div data-testid="notation" className="font-semibold text-lg wrap-break-word">| {notation.join(' | ')} |</div>
       </div>
     </div>
   );

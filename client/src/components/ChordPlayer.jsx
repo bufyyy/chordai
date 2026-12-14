@@ -52,7 +52,7 @@ const ChordPlayer = () => {
 
     try {
       setIsPlaying(true);
-      const progressionOctave = currentProgression?.metadata?.octave ?? 4;
+      const progressionOctave = currentProgression?.metadata?.octave ?? 3;
       await audioEngine.playProgression(
         currentProgression.chords,
         tempo,
@@ -85,7 +85,7 @@ const ChordPlayer = () => {
 
     setPreviewChord(chord);
     try {
-      const progressionOctave = currentProgression?.metadata?.octave ?? 4;
+      const progressionOctave = currentProgression?.metadata?.octave ?? 3;
       await audioEngine.playChord(chord, '2n', progressionOctave);
     } catch (error) {
       console.error('Error playing chord:', error);
@@ -133,7 +133,7 @@ const ChordPlayer = () => {
       const fileName = `progression_${Date.now()}.mid`;
       audioEngine.exportToMidi(currentProgression.chords, fileName, {
         durations: currentProgression.durations,
-        octave: currentProgression.metadata?.octave ?? 4,
+        octave: currentProgression.metadata?.octave ?? 3,
         tempo,
         arpeggio: isArpeggio,
       });
@@ -167,7 +167,7 @@ const ChordPlayer = () => {
   const currentSection = currentSectionName ? sectionStyle(currentSectionName) : null;
 
   // Keyboard visualizer: show the playing chord, else the last previewed one.
-  const keyboardOctave = currentProgression?.metadata?.octave ?? 4;
+  const keyboardOctave = currentProgression?.metadata?.octave ?? 3;
   const keyboardChord =
     isPlaying && currentChordIndex >= 0 ? chords[currentChordIndex] : previewChord;
   const keyboardMidi = useMemo(() => {
@@ -253,7 +253,7 @@ const ChordPlayer = () => {
             </div>
             <div className="rounded-2xl bg-blush-soft p-3">
               <div className="max-w-md mx-auto">
-                <PianoKeyboard activeMidi={keyboardMidi} baseMidi={keyboardOctave * 12} />
+                <PianoKeyboard activeMidi={keyboardMidi} baseMidi={(keyboardOctave + 1) * 12} />
               </div>
               {!keyboardChord && (
                 <p className="text-center text-sm mt-2">

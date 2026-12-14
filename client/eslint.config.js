@@ -34,7 +34,7 @@ export default [
     rules: {
       ...reactPlugin.configs.recommended.rules,
       'react/react-in-jsx-scope': 'off',
-      'react/prop-types': 'warn',
+      'react/prop-types': 'off', // React 19 ignores propTypes
       'react/no-unescaped-entities': 'off',
     },
     settings: {

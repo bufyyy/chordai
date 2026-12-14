@@ -8,7 +8,7 @@ import useModal from '../hooks/useModal';
  * Displays famous chord progressions for inspiration
  */
 function ProgressionLibrary({ isOpen, onClose }) {
-  const { addToast, loadProgression, setGenre, setMood, setKey, setScaleType } = useStore();
+  const { addToast, loadProgression, setGenre } = useStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedGenre, setSelectedGenre] = useState('all');
   const dialogRef = useModal(isOpen);
@@ -51,9 +51,6 @@ function ProgressionLibrary({ isOpen, onClose }) {
 
     // Update form inputs
     setGenre(progression.genre);
-    setMood(progression.mood);
-    setKey(progression.key);
-    setScaleType(progression.scaleType);
 
     addToast({
       type: 'success',
@@ -68,14 +65,14 @@ function ProgressionLibrary({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
+    <div className="fixed inset-0 z-150 flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Progression Library"
-        className="outline-none bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
+        className="outline-hidden bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-5xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
       >
         <div className="p-6 pb-4">
           <div className="flex items-start justify-between gap-4 mb-5">

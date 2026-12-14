@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { AudioEngine } from './audioEngine';
+import mappings from '../../public/model/mappings.json';
 
 describe('AudioEngine', () => {
   let audioEngine;
@@ -22,38 +23,38 @@ describe('AudioEngine', () => {
     it('should convert major chords to MIDI notes', () => {
       const midiNotes = audioEngine.chordToMidi('C', 4);
       expect(midiNotes).toHaveLength(3);
-      expect(midiNotes).toEqual([48, 52, 55]); // C4, E4, G4
+      expect(midiNotes).toEqual([60, 64, 67]); // C4, E4, G4
     });
 
     it('should convert minor chords to MIDI notes', () => {
       const midiNotes = audioEngine.chordToMidi('Am', 4);
       expect(midiNotes).toHaveLength(3);
-      expect(midiNotes).toEqual([57, 60, 64]); // A4, C5, E5
+      expect(midiNotes).toEqual([69, 72, 76]); // A4, C5, E5
     });
 
     it('should convert 7th chords correctly', () => {
       const midiNotes = audioEngine.chordToMidi('Cmaj7', 4);
       expect(midiNotes).toHaveLength(4);
-      expect(midiNotes).toEqual([48, 52, 55, 59]); // C4, E4, G4, B4
+      expect(midiNotes).toEqual([60, 64, 67, 71]); // C4, E4, G4, B4
     });
 
     it('should handle dominant 7th chords', () => {
       const midiNotes = audioEngine.chordToMidi('G7', 4);
       expect(midiNotes).toHaveLength(4);
-      expect(midiNotes).toEqual([55, 59, 62, 65]); // G4, B4, D5, F5
+      expect(midiNotes).toEqual([67, 71, 74, 77]); // G4, B4, D5, F5
     });
 
     it('should handle suspended chords', () => {
       const sus2 = audioEngine.chordToMidi('Csus2', 4);
-      expect(sus2).toEqual([48, 50, 55]); // C4, D4, G4
+      expect(sus2).toEqual([60, 62, 67]); // C4, D4, G4
 
       const sus4 = audioEngine.chordToMidi('Csus4', 4);
-      expect(sus4).toEqual([48, 53, 55]); // C4, F4, G4
+      expect(sus4).toEqual([60, 65, 67]); // C4, F4, G4
     });
 
     it('should handle diminished chords', () => {
       const dim = audioEngine.chordToMidi('Cdim', 4);
-      expect(dim).toEqual([48, 51, 54]); // C4, Eb4, Gb4
+      expect(dim).toEqual([60, 63, 66]); // C4, Eb4, Gb4
 
       const dim7 = audioEngine.chordToMidi('Cdim7', 4);
       expect(dim7).toHaveLength(4);
@@ -61,15 +62,15 @@ describe('AudioEngine', () => {
 
     it('should handle augmented chords', () => {
       const aug = audioEngine.chordToMidi('Caug', 4);
-      expect(aug).toEqual([48, 52, 56]); // C4, E4, G#4
+      expect(aug).toEqual([60, 64, 68]); // C4, E4, G#4
     });
 
     it('should handle sharps and flats', () => {
       const cSharp = audioEngine.chordToMidi('C#', 4);
-      expect(cSharp[0]).toBe(49); // C#4
+      expect(cSharp[0]).toBe(61); // C#4
 
       const dFlat = audioEngine.chordToMidi('Db', 4);
-      expect(dFlat[0]).toBe(49); // Db4 (same as C#4)
+      expect(dFlat[0]).toBe(61); // Db4 (same as C#4)
     });
 
     it('should handle different octaves', () => {
@@ -81,20 +82,18 @@ describe('AudioEngine', () => {
       expect(c5[0] - c4[0]).toBe(12); // 1 octave difference
     });
 
-    it('should return default C major for invalid chord', () => {
-      const invalid = audioEngine.chordToMidi('InvalidChord', 4);
-      expect(invalid).toEqual([60, 64, 67]); // Default C major
+    it('should return no notes for an unreadable chord', () => {
+      expect(audioEngine.chordToMidi('InvalidChord', 4)).toEqual([]);
     });
 
-    it('should use distinct voicings for triads vs 11th and add11 chords', () => {
-      const triad = audioEngine.chordToMidi('A', 4);
-      const dom11 = audioEngine.chordToMidi('A11', 4);
-      const add11 = audioEngine.chordToMidi('Aadd11', 4);
-      expect(triad.length).toBe(3);
-      expect(dom11.length).toBeGreaterThan(triad.length);
-      expect(add11.length).toBe(4);
-      expect(triad).not.toEqual(dom11);
-      expect(triad).not.toEqual(add11);
+    it('should voice every chord in the model vocabulary', () => {
+      const vocab = Object.keys(mappings.token_to_int).filter((t) => !t.startsWith('<'));
+      expect(vocab).toHaveLength(84);
+      for (const chord of vocab) {
+        const notes = audioEngine.chordToMidi(chord, 3);
+        expect(notes.length, chord).toBeGreaterThanOrEqual(3);
+        expect(notes.every((n, i) => i === 0 || n > notes[i - 1]), chord).toBe(true);
+      }
     });
 
     it('should normalize vocabulary sharp tokens for Tonal (e.g. Fs11)', () => {

@@ -11,8 +11,7 @@ const FavoritesPanel = ({ isOpen }) => {
   const [favorites, setFavorites] = useState([]);
   const [editingId, setEditingId] = useState(null);
   const [editingName, setEditingName] = useState('');
-  const { currentProgression, loadProgression, setGenre, setMood, setKey, setScaleType } =
-    useStore();
+  const { currentProgression, loadProgression, setGenre } = useStore();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -30,12 +29,7 @@ const FavoritesPanel = ({ isOpen }) => {
       durations: item.durations,
       metadata: item.metadata || {},
     });
-    if (item.metadata) {
-      if (item.metadata.genre) setGenre(item.metadata.genre);
-      if (item.metadata.mood) setMood(item.metadata.mood);
-      if (item.metadata.key) setKey(item.metadata.key);
-      if (item.metadata.scaleType) setScaleType(item.metadata.scaleType);
-    }
+    if (item.metadata?.genre) setGenre(item.metadata.genre);
   };
 
   const handleRemoveItem = (id) => {

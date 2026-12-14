@@ -301,22 +301,3 @@ export const famousProgressions = [
 export const getProgressionsByGenre = (genre) => {
   return famousProgressions.filter((p) => p.genre === genre);
 };
-
-export const getProgressionsByMood = (mood) => {
-  return famousProgressions.filter((p) => p.mood === mood);
-};
-
-export const getProgressionById = (id) => {
-  return famousProgressions.find((p) => p.id === id);
-};
-
-export const searchProgressions = (query) => {
-  const lowerQuery = query.toLowerCase();
-  return famousProgressions.filter(
-    (p) =>
-      p.name.toLowerCase().includes(lowerQuery) ||
-      p.songs.some((song) => song.toLowerCase().includes(lowerQuery)) ||
-      p.genre.toLowerCase().includes(lowerQuery) ||
-      p.mood.toLowerCase().includes(lowerQuery),
-  );
-};

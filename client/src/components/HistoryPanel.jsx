@@ -4,8 +4,7 @@ import { getHistory, deleteHistoryItem, clearHistory } from '../utils/storage';
 
 const HistoryPanel = ({ isOpen }) => {
   const [history, setHistory] = useState([]);
-  const { currentProgression, loadProgression, setGenre, setMood, setKey, setScaleType } =
-    useStore();
+  const { currentProgression, loadProgression, setGenre } = useStore();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -23,12 +22,7 @@ const HistoryPanel = ({ isOpen }) => {
       durations: item.durations,
       metadata: item.metadata || {},
     });
-    if (item.metadata) {
-      if (item.metadata.genre) setGenre(item.metadata.genre);
-      if (item.metadata.mood) setMood(item.metadata.mood);
-      if (item.metadata.key) setKey(item.metadata.key);
-      if (item.metadata.scaleType) setScaleType(item.metadata.scaleType);
-    }
+    if (item.metadata?.genre) setGenre(item.metadata.genre);
   };
 
   const handleDeleteItem = (id) => {

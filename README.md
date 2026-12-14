@@ -5,9 +5,9 @@
 **Create unique, genre-specific chord progressions using deep learning**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![React](https://img.shields.io/badge/React-18.2-61DAFB?logo=react)](https://reactjs.org/)
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react)](https://react.dev/)
 [![TensorFlow.js](https://img.shields.io/badge/TensorFlow.js-4.22-FF6F00?logo=tensorflow)](https://www.tensorflow.org/js)
-[![Vite](https://img.shields.io/badge/Vite-5.0-646CFF?logo=vite)](https://vitejs.dev/)
+[![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite)](https://vite.dev/)
 
 [Live Demo](https://chordai.vercel.app) • [Report Bug](https://github.com/bufyyy/chordai/issues) • [Request Feature](https://github.com/bufyyy/chordai/issues)
 
@@ -37,7 +37,7 @@ Musicians and composers often face creative blocks when writing chord progressio
 
 ### The Solution
 
-ChordAI uses an **LSTM neural network** trained on **600,000+ songs** from various genres to generate new, unique progressions that maintain musical coherence while offering creative variety.
+ChordAI uses an **LSTM neural network** trained on the **Chordonomicon** dataset (600,000+ songs) to generate new, unique progressions that maintain musical coherence while offering creative variety. Generation can be conditioned on genre and on song section (verse, chorus, bridge…).
 
 ---
 
@@ -50,6 +50,10 @@ ChordAI uses an **LSTM neural network** trained on **600,000+ songs** from vario
 - **Start Chord Selection**: Choose a starting chord or let AI pick one based on adventure level
 - **Adventure Slider**: Control creativity from Safe (predictable) to Experimental (chaotic)
 - **Progressive Display**: Watch chords generate one-by-one in real-time
+- **Full-Song Mode**: Generate verse, chorus and bridge sections in one go
+- **Editing**: Replace, add, remove and transpose chords; set each chord's length in beats
+- **AI Insights**: See which chords the model weighed for each step, with probabilities
+- **Playback**: Sampled grand piano and synth presets, block chords or arpeggios, loop and tempo
 
 ### 🎛️ Sampling Controls
 
@@ -61,13 +65,15 @@ ChordAI uses an **LSTM neural network** trained on **600,000+ songs** from vario
 
 - **Auto-Save History**: Progressions automatically saved to browser storage
 - **Favorites System**: Star your favorite progressions
-- **Copy to Clipboard**: One-click copy with proper chord notation
-- **LocalStorage**: Everything stays on your device
+- **Share Links**: Copy a link that reopens the exact progression, durations and octave
+- **Export**: MIDI (with durations, tempo and arpeggio) and a printable PDF
+- **Library**: Famous progressions from well-known songs to start from
+- **LocalStorage**: Everything stays on your device, and the current progression survives a reload
 
 ### 🎨 User Experience
 
-- **Modern UI**: Glassmorphism design with smooth animations
-- **Dark Mode**: Eye-friendly dark interface
+- **Bold UI**: Golf Wang–inspired palette, chunky outlines and hard shadows
+- **Keyboard Shortcuts**: Space to play/stop, L for the library, Esc to close
 - **Responsive Design**: Works on desktop, tablet, and mobile
 - **Real-time Feedback**: Toast notifications for all actions
 - **Detected Key Display**: Automatic key detection for generated progressions
@@ -77,21 +83,22 @@ ChordAI uses an **LSTM neural network** trained on **600,000+ songs** from vario
 ## 🛠️ Tech Stack
 
 ### Frontend
-- **React 18.2** with Hooks
-- **Vite 5.0** for fast development
-- **Zustand** for state management
-- **Tailwind CSS** with custom glassmorphism design
+- **React 19** with Hooks
+- **Vite 8** for development and builds
+- **Zustand 5** for state management
+- **Tailwind CSS 4** with a custom palette; Bagel Fat One and Gabarito fonts, self-hosted
 
 ### Machine Learning
 - **TensorFlow.js 4.22**
-- **Sequential LSTM Model** (~378K parameters)
-- **Chord Vocabulary**: 765 tokens (749 chords + 16 special tokens)
-- **Input Sequence**: 5 tokens (Genre, Start, History)
-- **Special Tokens**: `<GENRE=...>`, `<START>`, `<PAD>`, `<END>`
+- **2-layer LSTM model (v3)**, 256 units per layer, 888,363 parameters
+- **Vocabulary**: 107 tokens (84 chords + 23 special tokens)
+- **Input Sequence**: 6 tokens (genre, section, last 4 chords)
+- **Special Tokens**: `<GENRE=...>`, `<SECTION=...>`, `<START>`, `<PAD>`, `<END>`
+- Loaded on demand, so the page itself stays light
 
 ### Audio
-- **Tone.js 14.9** for audio synthesis
-- **Polyphonic Piano Synth**
+- **Tone.js 15** for audio synthesis
+- **Salamander Grand Piano samples** (bundled) plus synth presets
 - **Real-time Playback**
 
 ---
@@ -100,8 +107,8 @@ ChordAI uses an **LSTM neural network** trained on **600,000+ songs** from vario
 
 ### Prerequisites
 
-- Node.js 16+
-- npm 7+
+- Node.js 20.19+ or 22.12+
+- npm 10+
 - Modern browser (Chrome, Firefox, Edge, Safari)
 
 ### Installation
@@ -118,14 +125,14 @@ npm install
 # Start development server
 npm run dev
 
-# Open browser at http://localhost:5173
+# Open browser at http://localhost:3000
 ```
 
 ### Model Files
 
 The model files are included in the repository:
 - `client/public/model/web_model/model.json` - Model architecture
-- `client/public/model/web_model/group1-shard1of1.bin` - Model weights (~1.5MB)
+- `client/public/model/web_model/group1-shard1of1.bin` - Model weights (~3.4 MB)
 - `client/public/model/mappings.json` - Token vocabulary
 
 ---
@@ -155,18 +162,17 @@ The model files are included in the repository:
    - Watch chords appear progressively
    - See detected key automatically
 
-6. **Save & Share**
-   - Star to save as favorite
-   - Copy to clipboard
-   - View in history
+6. **Edit, Save & Share**
+   - Click a chord to swap it, use ± to change its length, transpose with the arrows
+   - Star to save as favorite; everything also lands in History
+   - Copy a share link, or export MIDI / PDF
 
 ### Chord Notation
 
-The model uses a specific notation that gets converted for display:
-- Sharps: `Fs` → `F#`, `Cs` → `C#`
-- Flats: `Bb`, `Eb`, `Ab` (standard notation)
-- Suspended: `Fsus4`, `Asus2` (preserved correctly)
-- Extensions: `Am7`, `Cmaj9`, `G13`
+The model knows 12 roots × 7 qualities: major, `m`, `7`, `m7`, `maj7`, `dim`, `sus4`.
+Roots are spelled `C C# D Eb E F F# G Ab A Bb B`; any other spelling you type
+(`Db`, `G#m`, `a#7`) is respelled to the one the model knows. The octave setting is
+the scientific octave of the root (octave 4 = middle C).
 
 ---
 
@@ -183,37 +189,41 @@ chordai/
 │   │       └── mappings.json # Token vocabulary
 │   └── src/
 │       ├── components/       # React components
-│       │   ├── InputForm.jsx       # User input controls
-│       │   ├── ProgressionDisplay.jsx # Chord display
-│       │   ├── ModelLoader.jsx     # Model loading UI
-│       │   └── ChordPlayer.jsx     # Audio playback
+│       │   ├── InputForm.jsx          # Generation controls, song mode
+│       │   ├── ProgressionDisplay.jsx # Chord cards, editing, insights, export
+│       │   ├── ChordPlayer.jsx        # Playback and keyboard visualizer
+│       │   ├── ModelLoader.jsx        # Model loading / error screen
+│       │   └── …                      # Library, History, Settings, Tutorial
 │       ├── services/
-│       │   └── modelService.js     # AI inference logic
+│       │   ├── modelService.js        # Inference, sampling, key detection
+│       │   └── audioEngine.js         # Tone.js playback and MIDI export
 │       ├── store/
-│       │   └── useStore.js         # Zustand state
+│       │   └── useStore.js            # Zustand state (persisted session)
 │       └── utils/
-│           └── storage.js          # LocalStorage helpers
+│           ├── storage.js             # History, favorites, settings
+│           └── exportUtils.js         # Share links and PDF
+├── client/e2e/               # Playwright smoke tests
 └── docs/                     # Documentation
 ```
 
 ### Model Architecture
 
 ```
-Input: [Genre, Start, Chord1, Chord2, Chord3] (length 5)
+Input: [Genre, Section, Chord1, Chord2, Chord3, Chord4] (length 6)
          ↓
-    Embedding (765 → 64)
+    Embedding (107 → 64)
          ↓
-    LSTM (128 units, return_sequences=true)
-         ↓
-    Dropout (0.2)
-         ↓
-    LSTM (128 units)
+    LSTM (256 units, return_sequences=true)
          ↓
     Dropout (0.2)
          ↓
-    Dense (765, softmax)
+    LSTM (256 units)
          ↓
-Output: Probability distribution over 765 tokens
+    Dropout (0.2)
+         ↓
+    Dense (107, softmax)
+         ↓
+Output: Probability distribution over 107 tokens
 ```
 
 ### Inference Flow
@@ -223,8 +233,8 @@ User Input → InputForm → modelService.predictNextChord()
                               ↓
                     1. Build token sequence
                     2. Run TensorFlow.js inference
-                    3. Apply repetition penalty
-                    4. Top-P sampling with temperature
+                    3. Mask special tokens, ban the immediate repeat
+                    4. Top-P sampling with temperature (from Adventure)
                     5. Decode token to chord name
                               ↓
                     ProgressionDisplay (formatted)
@@ -236,14 +246,18 @@ User Input → InputForm → modelService.predictNextChord()
 
 | Property | Value |
 |----------|-------|
-| Architecture | Sequential LSTM |
-| Total Parameters | 378,045 |
-| Input Shape | [batch, 5] |
-| Output Shape | [batch, 765] |
-| Vocabulary Size | 765 tokens |
+| Architecture | 2-layer LSTM (v3) |
+| Total Parameters | 888,363 |
+| Input Shape | [batch, 6] |
+| Output Shape | [batch, 107] |
+| Vocabulary Size | 107 tokens |
 | Available Genres | 13 |
-| Chord Types | 749 |
-| Model Size | ~1.5 MB |
+| Song Sections | 7 |
+| Chords | 84 (12 roots × 7 qualities) |
+| Model Size | ~3.4 MB |
+| Perplexity / Top-1 / Top-5 | 10.06 / 30.1% / 73.4% |
+
+Training details are in [docs/TRAINING.md](./docs/TRAINING.md).
 
 ### Special Tokens
 
@@ -252,7 +266,8 @@ User Input → InputForm → modelService.predictNextChord()
 | `<END>` | 0 | End of sequence |
 | `<GENRE=...>` | 1-13 | Genre conditioning |
 | `<PAD>` | 14 | Padding |
-| `<START>` | 15 | Sequence start |
+| `<SECTION=...>` | 15-21 | Song-section conditioning |
+| `<START>` | 22 | Sequence start |
 
 ---
 

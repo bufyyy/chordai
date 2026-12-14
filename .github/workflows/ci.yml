@@ -9,7 +9,7 @@ on:
 # Vercel deploys main through its Git integration; this workflow only checks it.
 jobs:
   check:
-    name: Lint, test, build
+    name: Lint, test, build, e2e
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -28,3 +28,5 @@ jobs:
       - run: npm run lint
       - run: npx vitest run
       - run: npm run build
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test

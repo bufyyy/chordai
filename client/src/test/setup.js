@@ -15,7 +15,7 @@ const localStorageMock = {
   clear: vi.fn(),
 };
 
-global.localStorage = localStorageMock;
+vi.stubGlobal('localStorage', localStorageMock);
 
 // Mock window.matchMedia
 Object.defineProperty(window, 'matchMedia', {
@@ -33,13 +33,15 @@ Object.defineProperty(window, 'matchMedia', {
 });
 
 // Mock Web Audio API
-global.AudioContext = vi.fn().mockImplementation(() => ({
-  createOscillator: vi.fn(),
-  createGain: vi.fn(),
-  destination: {},
-  currentTime: 0,
-  resume: vi.fn().mockResolvedValue(undefined),
-}));
+global.AudioContext = vi.fn(function () {
+  return {
+    createOscillator: vi.fn(),
+    createGain: vi.fn(),
+    destination: {},
+    currentTime: 0,
+    resume: vi.fn().mockResolvedValue(undefined),
+  };
+});
 
 // Helper: create a chainable mock object (for Tone.js nodes)
 const createChainableMock = () => {
@@ -51,20 +53,19 @@ const createChainableMock = () => {
     triggerAttackRelease: vi.fn(),
     set: vi.fn(),
   };
-  return vi.fn().mockImplementation(() => mock);
+  return vi.fn(function () {
+    return mock;
+  }); // a regular function, so `new` works
 };
 
-// Mock TensorFlow.js
-vi.mock('@tensorflow/tfjs', () => ({
-  ready: vi.fn().mockResolvedValue(undefined),
-  loadLayersModel: vi.fn(),
-  tensor2d: vi.fn(),
-  tidy: vi.fn((fn) => fn()),
-  getBackend: vi.fn(() => 'cpu'),
-  Frequency: vi.fn(),
-}));
-
 // Mock Tone.js
+const transport = {
+  bpm: { value: 120 },
+  start: vi.fn(),
+  stop: vi.fn(),
+  cancel: vi.fn(),
+};
+const draw = { schedule: vi.fn((fn) => fn()) };
 vi.mock('tone', () => ({
   start: vi.fn().mockResolvedValue(undefined),
   Reverb: createChainableMock(),
@@ -74,17 +75,10 @@ vi.mock('tone', () => ({
   Sampler: createChainableMock(),
   Synth: createChainableMock(),
   FMSynth: createChainableMock(),
-  Transport: {
-    bpm: { value: 120 },
-    start: vi.fn(),
-    stop: vi.fn(),
-    pause: vi.fn(),
-    cancel: vi.fn(),
-  },
-  Sequence: vi.fn(),
-  Draw: {
-    schedule: vi.fn((fn) => fn()),
-  },
+  getTransport: () => transport,
+  getDraw: () => draw,
+  immediate: vi.fn(() => 0),
+  Part: vi.fn(),
   Frequency: vi.fn(() => ({
     toFrequency: () => 440,
   })),

@@ -8,6 +8,7 @@ export const STORAGE_KEYS = {
   FAVORITES: 'chordai_favorites',
   SETTINGS: 'chordai_settings',
   ONBOARDING: 'chordai_onboarding_completed',
+  SESSION: 'chordai_session', // current progression and form inputs (zustand persist)
 };
 
 const MAX_HISTORY_ITEMS = 20;
@@ -177,7 +178,7 @@ export function isInFavorites(id) {
   try {
     const favorites = getFavorites();
     return favorites.some(fav => fav.id === id);
-  } catch (error) {
+  } catch {
     return false;
   }
 }
@@ -214,7 +215,7 @@ export function saveSettings(settings) {
 export function getSettings() {
   try {
     const data = localStorage.getItem(STORAGE_KEYS.SETTINGS);
-    return data ? JSON.parse(data) : getDefaultSettings();
+    return { ...getDefaultSettings(), ...(data ? JSON.parse(data) : {}) };
   } catch (error) {
     console.error('Error reading settings:', error);
     return getDefaultSettings();
@@ -226,17 +227,9 @@ export function getSettings() {
  */
 export function getDefaultSettings() {
   return {
-    theme: 'dark',
     audioQuality: 'high',
-    defaultGenre: 'pop',
-    defaultMood: 'uplifting',
-    defaultKey: 'C',
-    defaultScaleType: 'major',
-    defaultLength: 4,
-    defaultTemperature: 1.0,
     defaultTempo: 120,
     autoSaveHistory: true,
-    showTutorial: true,
   };
 }
 
@@ -260,7 +253,7 @@ export function updateSetting(key, value) {
 export function isOnboardingCompleted() {
   try {
     return localStorage.getItem(STORAGE_KEYS.ONBOARDING) === 'true';
-  } catch (error) {
+  } catch {
     return false;
   }
 }
@@ -303,19 +296,39 @@ export function exportAllData() {
   };
 }
 
+const isProgressionList = (list) =>
+  Array.isArray(list) &&
+  list.every(
+    (item) =>
+      item &&
+      Array.isArray(item.chords) &&
+      item.chords.length > 0 &&
+      item.chords.every((chord) => typeof chord === 'string'),
+  );
+
 /**
- * Import data
+ * Import a backup made by exportAllData. Nothing is written unless every
+ * present section is well formed; unknown or mistyped settings are dropped.
  */
 export function importData(data) {
   try {
-    if (data.history) {
-      localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(data.history));
+    const { history, favorites, settings } = data ?? {};
+    const defaults = getDefaultSettings();
+    if (
+      (history === undefined && favorites === undefined && settings === undefined) ||
+      (history !== undefined && !isProgressionList(history)) ||
+      (favorites !== undefined && !isProgressionList(favorites)) ||
+      (settings !== undefined && (typeof settings !== 'object' || settings === null))
+    ) {
+      return false;
     }
-    if (data.favorites) {
-      localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(data.favorites));
-    }
-    if (data.settings) {
-      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(data.settings));
+
+    if (history) localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
+    if (favorites) localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favorites));
+    if (settings) {
+      const known = Object.keys(defaults).filter((key) => typeof settings[key] === typeof defaults[key]);
+      const clean = Object.fromEntries(known.map((key) => [key, settings[key]]));
+      localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(clean));
     }
     return true;
   } catch (error) {
@@ -352,30 +365,7 @@ export function getStorageUsage() {
       }
     });
     return (total / 1024).toFixed(2); // KB
-  } catch (error) {
+  } catch {
     return '0';
   }
 }
-
-export default {
-  saveToHistory,
-  getHistory,
-  clearHistory,
-  deleteHistoryItem,
-  saveToFavorites,
-  getFavorites,
-  removeFromFavorites,
-  isInFavorites,
-  clearFavorites,
-  saveSettings,
-  getSettings,
-  getDefaultSettings,
-  updateSetting,
-  isOnboardingCompleted,
-  completeOnboarding,
-  resetOnboarding,
-  exportAllData,
-  importData,
-  clearAllData,
-  getStorageUsage,
-};

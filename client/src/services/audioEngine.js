@@ -10,20 +10,19 @@ function vocabChordToDisplay(raw) {
 }
 
 /**
- * Spell chord tones in ascending MIDI order. Uses the same root placement as the legacy engine:
- * root MIDI = Note.chroma(root) + octave * 12 (e.g. C + octave 4 -> 48, not scientific "C4" == 60).
+ * Spell chord tones in ascending MIDI order, root in scientific octave `octave` (C4 = 60).
  */
 function noteNamesToAscendingMidi(noteNames, octave) {
   if (!noteNames?.length) return null;
   const rootChroma = Note.chroma(noteNames[0]);
   if (rootChroma === null || rootChroma === undefined) return null;
-  const baseMidi = rootChroma + octave * 12;
+  const baseMidi = rootChroma + (octave + 1) * 12;
   const midis = [baseMidi];
   let prev = baseMidi;
   for (let i = 1; i < noteNames.length; i++) {
     const c = Note.chroma(noteNames[i]);
-    if (c == null || c === undefined) continue;
-    let candidate = c + octave * 12;
+    if (c == null) continue;
+    let candidate = c + (octave + 1) * 12;
     while (candidate <= prev) candidate += 12;
     midis.push(candidate);
     prev = candidate;
@@ -62,18 +61,6 @@ export class AudioEngine {
     const q = quality === 'low' || quality === 'medium' || quality === 'high' ? quality : 'high';
     this.audioQuality = q;
 
-    // Prefer lower latency for "low", higher fidelity for "high"
-    const latencyHint =
-      q === 'low' ? 'interactive' : q === 'medium' ? 'balanced' : 'playback';
-    try {
-      // Tone.js exposes the underlying AudioContext via Tone.context
-      if (Tone?.context && 'latencyHint' in Tone.context) {
-        Tone.context.latencyHint = latencyHint;
-      }
-    } catch (e) {
-      // ignore if not supported in environment
-    }
-
     if (this.reverb) {
       this.reverb.decay = q === 'low' ? 1.5 : q === 'medium' ? 2.0 : 2.5;
       this.reverb.wet.value = q === 'low' ? 0.15 : q === 'medium' ? 0.25 : 0.3;
@@ -96,7 +83,6 @@ export class AudioEngine {
 
     try {
       await Tone.start();
-      console.log('🎵 Audio engine initialized');
 
       // Create effects chain
       this.reverb = new Tone.Reverb({
@@ -299,122 +285,11 @@ export class AudioEngine {
   }
 
   /**
-   * Convert chord name to MIDI notes
+   * Chord name to ascending MIDI notes, root in scientific `octave` (C4 = 60).
+   * Empty for a chord Tonal can't read.
    */
-  chordToMidi(chordName, octave = 4) {
-    const displaySymbol = vocabChordToDisplay(chordName);
-    const tonalChord = Chord.get(displaySymbol);
-    if (!tonalChord.empty && tonalChord.notes?.length) {
-      const fromTonal = noteNamesToAscendingMidi(tonalChord.notes, octave);
-      if (fromTonal?.length) return fromTonal;
-    }
-
-    const noteToMidi = {
-      'C': 0, 'C#': 1, 'Db': 1,
-      'D': 2, 'D#': 3, 'Eb': 3,
-      'E': 4,
-      'F': 5, 'F#': 6, 'Gb': 6,
-      'G': 7, 'G#': 8, 'Ab': 8,
-      'A': 9, 'A#': 10, 'Bb': 10,
-      'B': 11,
-    };
-
-    // Parse chord name (display form so Fs → F# roots work)
-    const rootMatch = displaySymbol.match(/^([A-G][#b]?)/);
-    if (!rootMatch) return [60, 64, 67]; // Default to C major
-
-    const root = rootMatch[1];
-    const quality = displaySymbol.slice(root.length);
-
-    const rootMidi = noteToMidi[root];
-    if (rootMidi === undefined) return [60, 64, 67];
-
-    const baseMidi = rootMidi + (octave * 12);
-
-    // Define intervals for different chord qualities
-    let intervals = [0, 4, 7]; // Major triad by default
-
-    // Major variations
-    if (quality === '' || quality === 'maj' || quality === 'M') {
-      intervals = [0, 4, 7];
-    } else if (quality === 'maj7' || quality === 'M7' || quality === 'Δ7') {
-      intervals = [0, 4, 7, 11];
-    } else if (quality === '6') {
-      intervals = [0, 4, 7, 9];
-    } else if (quality === 'add9') {
-      intervals = [0, 4, 7, 14];
-    } else if (quality === 'add11') {
-      intervals = [0, 4, 7, 17];
-    } else if (quality === 'maj9') {
-      intervals = [0, 4, 7, 11, 14];
-    }
-    // Minor variations
-    else if (quality === 'm' || quality === 'min') {
-      intervals = [0, 3, 7];
-    } else if (quality === 'm7' || quality === 'min7') {
-      intervals = [0, 3, 7, 10];
-    } else if (quality === 'm9' || quality === 'min9') {
-      intervals = [0, 3, 7, 10, 14];
-    } else if (quality === 'm6' || quality === 'min6') {
-      intervals = [0, 3, 7, 9];
-    } else if (quality === 'mmaj7' || quality === 'mM7') {
-      intervals = [0, 3, 7, 11];
-    } else if (quality === 'madd11') {
-      intervals = [0, 3, 7, 17];
-    } else if (quality === 'mb9') {
-      intervals = [0, 3, 7, 13];
-    } else if (quality === 'm11b9') {
-      intervals = [0, 3, 7, 10, 13, 17];
-    }
-    // Dominant variations
-    else if (quality === '7' || quality === 'dom7') {
-      intervals = [0, 4, 7, 10];
-    } else if (quality === '9' || quality === 'dom9') {
-      intervals = [0, 4, 7, 10, 14];
-    } else if (quality === '13') {
-      intervals = [0, 4, 7, 10, 14, 21];
-    } else if (quality === '7sus4') {
-      intervals = [0, 5, 7, 10];
-    }
-    // Suspended
-    else if (quality === 'sus2') {
-      intervals = [0, 2, 7];
-    } else if (quality === 'sus4') {
-      intervals = [0, 5, 7];
-    }
-    // Diminished
-    else if (quality === 'dim' || quality === '°') {
-      intervals = [0, 3, 6];
-    } else if (quality === 'dim7' || quality === '°7') {
-      intervals = [0, 3, 6, 9];
-    } else if (quality === 'dimb7') {
-      intervals = [0, 3, 6, 9];
-    } else if (quality === 'dim9') {
-      intervals = [0, 3, 6, 14];
-    } else if (quality === 'dimb9') {
-      intervals = [0, 3, 6, 13];
-    } else if (quality === 'dim13b9') {
-      intervals = [0, 3, 6, 9, 13, 20];
-    } else if (quality === 'dim11b9') {
-      intervals = [0, 3, 6, 10, 13, 17];
-    } else if (quality === 'dimadd11') {
-      intervals = [0, 3, 6, 17];
-    } else if (quality === 'dimadd13') {
-      intervals = [0, 3, 6, 20];
-    } else if (quality === 'm7b5' || quality === 'ø7') {
-      intervals = [0, 3, 6, 10];
-    }
-    // Augmented
-    else if (quality === 'aug' || quality === '+') {
-      intervals = [0, 4, 8];
-    } else if (quality === 'aug7' || quality === '7+') {
-      intervals = [0, 4, 8, 10];
-    }
-
-    // Convert intervals to MIDI notes
-    const midiNotes = intervals.map(interval => baseMidi + interval);
-
-    return midiNotes;
+  chordToMidi(chordName, octave = 3) {
+    return noteNamesToAscendingMidi(Chord.get(vocabChordToDisplay(chordName)).notes, octave) ?? [];
   }
 
   /**
@@ -427,7 +302,7 @@ export class AudioEngine {
   /**
    * Play a single chord
    */
-  async playChord(chordName, duration = '2n', octave = 4) {
+  async playChord(chordName, duration = '2n', octave = 3) {
     await this.initialize();
     const samplerReady = await this.waitForSamplerReady();
     if (this.currentSynthType === 'acoustic-piano' && !samplerReady) {
@@ -444,7 +319,7 @@ export class AudioEngine {
   /**
    * Play chord progression
    */
-  async playProgression(chords, tempo = 120, loop = false, octave = 4, durations = null, arpeggio = false) {
+  async playProgression(chords, tempo = 120, loop = false, octave = 3, durations = null, arpeggio = false) {
     await this.initialize();
     const samplerReady = await this.waitForSamplerReady();
     if (this.currentSynthType === 'acoustic-piano' && !samplerReady) {
@@ -462,7 +337,7 @@ export class AudioEngine {
 
     this.isPlaying = true;
     this.isLooping = loop;
-    Tone.Transport.bpm.value = tempo;
+    Tone.getTransport().bpm.value = tempo;
 
     const safeDurations = chords.map((_, index) => {
       const beats = Number(durations?.[index]);
@@ -491,7 +366,7 @@ export class AudioEngine {
     this.sequence = new Tone.Part(
       (time, event) => {
         const midiNotes = this.chordToMidi(event.chord, octave);
-        const chordSeconds = (60 / Tone.Transport.bpm.value) * event.beats;
+        const chordSeconds = (60 / Tone.getTransport().bpm.value) * event.beats;
 
         if (arpeggio && midiNotes.length > 0) {
           // Roll the chord tones across its duration, ascending. At least one
@@ -515,7 +390,7 @@ export class AudioEngine {
         }
 
         // Update current chord index on the main thread
-        Tone.Draw.schedule(() => {
+        Tone.getDraw().schedule(() => {
           this.currentChordIndex = event.index;
           if (this.onChordChange) {
             this.onChordChange(event.index);
@@ -543,27 +418,7 @@ export class AudioEngine {
     this.sequence.loopEnd = totalBeats * secondsPerBeat;
     this.sequence.start(0);
 
-    Tone.Transport.start();
-  }
-
-  /**
-   * Pause playback
-   */
-  pause() {
-    if (this.isPlaying) {
-      Tone.Transport.pause();
-      this.isPlaying = false;
-    }
-  }
-
-  /**
-   * Resume playback
-   */
-  resume() {
-    if (!this.isPlaying) {
-      Tone.Transport.start();
-      this.isPlaying = true;
-    }
+    Tone.getTransport().start();
   }
 
   /**
@@ -575,8 +430,8 @@ export class AudioEngine {
       this.playbackStopTimeout = null;
     }
 
-    Tone.Transport.stop();
-    Tone.Transport.cancel();
+    Tone.getTransport().stop();
+    Tone.getTransport().cancel();
 
     if (this.sequence) {
       this.sequence.stop();
@@ -596,7 +451,7 @@ export class AudioEngine {
    * Set tempo (BPM)
    */
   setTempo(bpm) {
-    Tone.Transport.bpm.value = bpm;
+    Tone.getTransport().bpm.value = bpm;
   }
 
   /**
@@ -630,7 +485,6 @@ export class AudioEngine {
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
 
-      console.log('✅ MIDI file exported:', fileName);
     } catch (error) {
       console.error('Error exporting MIDI:', error);
       throw error;
@@ -647,7 +501,7 @@ export class AudioEngine {
    * ascending across that span (mirroring playProgression).
    */
   createMidiData(chords, options = {}) {
-    const { durations = null, octave = 4, tempo = 120, arpeggio = false } = options;
+    const { durations = null, octave = 3, tempo = 120, arpeggio = false } = options;
 
     const ticksPerBeat = 480;
     const microsecondsPerQuarter = Math.max(1, Math.round(60000000 / (tempo || 120)));

@@ -12,15 +12,14 @@ function ChordPicker({ onSelect, onCancel, mode = 'replace' }) {
   const rootRef = useRef(null);
   const setChordPickerOpen = useStore((state) => state.setChordPickerOpen);
 
-  const allChords = modelService.chords || [];
-
   const filtered = useMemo(() => {
+    const allChords = modelService.chords || [];
     const q = filter.trim().toLowerCase();
     if (!q) return allChords;
     return allChords.filter((c) =>
       modelService.formatChordForDisplay(c).toLowerCase().includes(q)
     );
-  }, [allChords, filter]);
+  }, [filter]);
 
   const grouped = useMemo(() => {
     const map = new Map();

@@ -1,78 +1,6 @@
 /**
- * Export utilities for chord progressions
- * Supports TXT, JSON, MIDI, PNG, and URL sharing
+ * Share links and PDF export for chord progressions.
  */
-import { jsPDF } from 'jspdf';
-
-/**
- * Export progression as plain text
- */
-export function exportAsTxt(progression) {
-  const { chords, metadata = {} } = progression;
-
-  let text = '=== ChordAI - Generated Progression ===\n\n';
-  text += `Chords: ${chords.join(' - ')}\n`;
-
-  if (progression.romanNumerals) {
-    text += `Roman Numerals: ${progression.romanNumerals.join(' - ')}\n`;
-  }
-
-  text += `\nMetadata:\n`;
-  text += `  Genre: ${metadata.genre || 'N/A'}\n`;
-  text += `  Mood: ${metadata.mood || 'N/A'}\n`;
-  text += `  Key: ${metadata.key || 'N/A'} ${metadata.scaleType || ''}\n`;
-  text += `  Generated: ${new Date(metadata.timestamp || Date.now()).toLocaleString()}\n`;
-
-  if (metadata.originalName) {
-    text += `  Source: ${metadata.originalName}\n`;
-  }
-
-  text += '\n=== Generated with ChordAI ===\n';
-  text += 'https://chordai.vercel.app\n';
-
-  return text;
-}
-
-/**
- * Export progression as JSON
- */
-export function exportAsJson(progression) {
-  return JSON.stringify(progression, null, 2);
-}
-
-/**
- * Download file helper
- */
-function downloadFile(content, filename, mimeType) {
-  const blob = new Blob([content], { type: mimeType });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
-}
-
-/**
- * Download progression as TXT
- */
-export function downloadAsTxt(progression) {
-  const content = exportAsTxt(progression);
-  const filename = `chordai-progression-${Date.now()}.txt`;
-  downloadFile(content, filename, 'text/plain');
-}
-
-/**
- * Download progression as JSON
- */
-export function downloadAsJson(progression) {
-  const content = exportAsJson(progression);
-  const filename = `chordai-progression-${Date.now()}.json`;
-  downloadFile(content, filename, 'application/json');
-}
-
 
 /**
  * Generate shareable URL with encoded progression
@@ -114,9 +42,6 @@ export function decodeProgressionFromUrl() {
       metadata: {
         genre: decoded.g,
         octave: decoded.o,
-        mood: decoded.m,
-        key: decoded.k,
-        scaleType: decoded.s,
         source: 'shared_url',
         timestamp: new Date().toISOString(),
       },
@@ -132,179 +57,16 @@ export function decodeProgressionFromUrl() {
  */
 export async function copyShareUrl(progression) {
   const url = generateShareUrl(progression);
-
-  if (!url) {
-    throw new Error('Failed to generate share URL');
-  }
-
-  try {
-    await navigator.clipboard.writeText(url);
-    return url;
-  } catch (error) {
-    // Fallback for older browsers
-    const textArea = document.createElement('textarea');
-    textArea.value = url;
-    textArea.style.position = 'fixed';
-    textArea.style.left = '-999999px';
-    document.body.appendChild(textArea);
-    textArea.select();
-
-    try {
-      document.execCommand('copy');
-      document.body.removeChild(textArea);
-      return url;
-    } catch (err) {
-      document.body.removeChild(textArea);
-      throw new Error('Failed to copy to clipboard');
-    }
-  }
+  if (!url) throw new Error('Failed to generate share URL');
+  await navigator.clipboard.writeText(url);
+  return url;
 }
 
 /**
- * Copy progression chords to clipboard
+ * Export progression as PDF. jsPDF is loaded on first use, not with the app.
  */
-export async function copyChords(progression) {
-  const text = progression.chords.join(' - ');
-
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch (error) {
-    // Fallback
-    const textArea = document.createElement('textarea');
-    textArea.value = text;
-    textArea.style.position = 'fixed';
-    textArea.style.left = '-999999px';
-    document.body.appendChild(textArea);
-    textArea.select();
-
-    try {
-      document.execCommand('copy');
-      document.body.removeChild(textArea);
-    } catch (err) {
-      document.body.removeChild(textArea);
-      throw new Error('Failed to copy to clipboard');
-    }
-  }
-}
-
-/**
- * Export progression as PNG image
- * Creates a canvas with chord progression visualization
- */
-export function exportAsPng(progression) {
-  const canvas = document.createElement('canvas');
-  const ctx = canvas.getContext('2d');
-
-  // Canvas dimensions
-  const width = 1200;
-  const height = 630; // Good for social media sharing
-  canvas.width = width;
-  canvas.height = height;
-
-  // Background gradient
-  const gradient = ctx.createLinearGradient(0, 0, width, height);
-  gradient.addColorStop(0, '#1a1a2e');
-  gradient.addColorStop(1, '#16213e');
-  ctx.fillStyle = gradient;
-  ctx.fillRect(0, 0, width, height);
-
-  // Add some decorative elements
-  ctx.fillStyle = 'rgba(79, 70, 229, 0.1)';
-  ctx.beginPath();
-  ctx.arc(width * 0.2, height * 0.3, 200, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.fillStyle = 'rgba(139, 92, 246, 0.1)';
-  ctx.beginPath();
-  ctx.arc(width * 0.8, height * 0.7, 250, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Title
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 48px sans-serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('ChordAI', width / 2, 80);
-
-  // Subtitle
-  ctx.fillStyle = '#a0aec0';
-  ctx.font = '24px sans-serif';
-  ctx.fillText('AI-Generated Chord Progression', width / 2, 120);
-
-  // Chords
-  const chords = progression.chords;
-  const chordBoxWidth = 140;
-  const chordBoxHeight = 100;
-  const spacing = 20;
-  const totalWidth = chords.length * (chordBoxWidth + spacing) - spacing;
-  const startX = (width - totalWidth) / 2;
-  const startY = 250;
-
-  chords.forEach((chord, idx) => {
-    const x = startX + idx * (chordBoxWidth + spacing);
-
-    // Chord box
-    ctx.fillStyle = 'rgba(59, 130, 246, 0.2)';
-    ctx.strokeStyle = 'rgba(59, 130, 246, 0.5)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.roundRect(x, startY, chordBoxWidth, chordBoxHeight, 10);
-    ctx.fill();
-    ctx.stroke();
-
-    // Chord name
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 36px monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(chord, x + chordBoxWidth / 2, startY + chordBoxHeight / 2 + 12);
-
-    // Roman numeral (if available)
-    if (progression.romanNumerals && progression.romanNumerals[idx]) {
-      ctx.fillStyle = '#94a3b8';
-      ctx.font = '16px sans-serif';
-      ctx.fillText(progression.romanNumerals[idx], x + chordBoxWidth / 2, startY + chordBoxHeight - 15);
-    }
-  });
-
-  // Metadata
-  const metadata = progression.metadata || {};
-  ctx.fillStyle = '#cbd5e0';
-  ctx.font = '20px sans-serif';
-  ctx.textAlign = 'center';
-
-  const metaY = startY + chordBoxHeight + 80;
-  const metaText = [
-    metadata.genre && `Genre: ${metadata.genre}`,
-    metadata.mood && `Mood: ${metadata.mood}`,
-    metadata.key && `Key: ${metadata.key} ${metadata.scaleType || ''}`,
-  ]
-    .filter(Boolean)
-    .join('  •  ');
-
-  ctx.fillText(metaText, width / 2, metaY);
-
-  // Footer
-  ctx.fillStyle = '#64748b';
-  ctx.font = '18px sans-serif';
-  ctx.fillText('Generated with ChordAI  •  chordai.vercel.app', width / 2, height - 40);
-
-  // Download
-  canvas.toBlob((blob) => {
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `chordai-progression-${Date.now()}.png`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-  });
-}
-
-/**
- * Export progression as PDF
- * Generates a real PDF file
- */
-export function exportAsPdf(progression) {
+export async function exportAsPdf(progression) {
+  const { jsPDF } = await import('jspdf');
   const canvas = document.createElement('canvas');
   const ctx = canvas.getContext('2d');
 
@@ -368,14 +130,8 @@ export function exportAsPdf(progression) {
     currentY += 80;
   }
 
-  if (metadata.mood) {
-    ctx.fillText(`Mood: ${metadata.mood}`, metaX, currentY);
-    currentY += 80;
-  }
-
   if (metadata.key) {
-    ctx.fillText(`Key: ${metadata.key} ${metadata.scaleType || ''}`, metaX, currentY);
-    currentY += 80;
+    ctx.fillText(`Key: ${metadata.key}`, metaX, currentY);
   }
 
   // Footer
@@ -408,17 +164,3 @@ export function exportAsPdf(progression) {
   pdf.addImage(imageData, 'PNG', x, y, renderWidth, renderHeight, undefined, 'FAST');
   pdf.save(`chordai-progression-${Date.now()}.pdf`);
 }
-
-export default {
-  exportAsTxt,
-  exportAsJson,
-  downloadAsTxt,
-  downloadAsJson,
-
-  exportAsPng,
-  exportAsPdf,
-  generateShareUrl,
-  decodeProgressionFromUrl,
-  copyShareUrl,
-  copyChords,
-};

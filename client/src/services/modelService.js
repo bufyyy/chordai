@@ -1,4 +1,3 @@
-import * as tf from '@tensorflow/tfjs';
 import { Chord, Note, Progression } from '@tonaljs/tonal';
 
 // The vocabulary spells each pitch class one way (C#, Eb, F#, Ab, Bb), so every
@@ -7,7 +6,9 @@ const VOCAB_ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb',
 
 class ModelService {
   constructor() {
+    this.tf = null;
     this.model = null;
+    this.loading = null;
     this.mappings = null;
     this.idToToken = null;
     this.genres = [];
@@ -15,7 +16,6 @@ class ModelService {
     this.chords = [];
     this.specialTokenIds = [];
     this.isLoaded = false;
-    this.isLoading = false;
     this.modelPath = '/model/web_model/model.json';
     this.mappingsPath = '/model/mappings.json';
     this.debugEnabled = import.meta.env.DEV;
@@ -23,7 +23,7 @@ class ModelService {
 
   debug(...args) {
     if (this.debugEnabled) {
-      console.log(...args);
+      console.log(...args); // eslint-disable-line no-console -- dev-only tracing
     }
   }
 
@@ -33,26 +33,34 @@ class ModelService {
     }
   }
 
-  async loadModel() {
-    if (this.isLoaded) return true;
-    if (this.isLoading) {
-      while (this.isLoading) {
-        await new Promise(resolve => setTimeout(resolve, 100));
-      }
-      return this.isLoaded;
-    }
+  /** Load once; concurrent callers share the same promise. onProgress gets 0..1. */
+  loadModel(onProgress) {
+    this.loading ??= this.load(onProgress).catch((error) => {
+      this.loading = null; // let Retry start over
+      throw error;
+    });
+    return this.loading;
+  }
 
-    this.isLoading = true;
-
+  async load(onProgress) {
     try {
       this.debug('[DEBUG] Starting model and mappings load...');
 
-      const [mappingsResponse, model] = await Promise.all([
-        fetch(this.mappingsPath),
-        tf.loadLayersModel(this.modelPath)
+      // TensorFlow.js is most of the app's JavaScript, so it arrives with the
+      // model rather than with the page.
+      this.tf = await import('@tensorflow/tfjs');
+      onProgress?.(0.1);
+
+      const [rawMappings, model] = await Promise.all([
+        fetch(this.mappingsPath).then((response) => {
+          if (!response.ok) throw new Error(`Vocabulary request failed (${response.status})`);
+          return response.json();
+        }),
+        this.tf.loadLayersModel(this.modelPath, {
+          onProgress: (fraction) => onProgress?.(0.1 + 0.9 * fraction),
+        }),
       ]);
 
-      const rawMappings = await mappingsResponse.json();
       this.mappings = rawMappings.token_to_int;
       this.model = model;
 
@@ -101,8 +109,6 @@ class ModelService {
       console.error('Failed to load model or mappings:', error);
       this.isLoaded = false;
       throw error;
-    } finally {
-      this.isLoading = false;
     }
   }
 
@@ -124,6 +130,7 @@ class ModelService {
     this.debug('[DEBUG] ========== predictNextChord ==========');
     this.debug('[DEBUG] Input:', JSON.stringify({ currentChords, genre, adventure, section }));
 
+    const tf = this.tf;
     return tf.tidy(() => {
       const tokenToInt = this.mappings;
       const PAD_ID = tokenToInt['<PAD>'] !== undefined ? tokenToInt['<PAD>'] : 14;
@@ -194,8 +201,7 @@ class ModelService {
 
       // Prediction
       const prediction = this.model.predict(inputTensor);
-      let probabilities = prediction.squeeze();
-      let probsArray = probabilities.arraySync();
+      let probsArray = prediction.squeeze().arraySync();
 
       // Find top 5 predictions BEFORE penalty
       const top5Before = probsArray
@@ -224,7 +230,6 @@ class ModelService {
       if (maskedSum > 0) {
         probsArray = probsArray.map(p => p / maskedSum);
       }
-      probabilities = tf.tensor1d(probsArray);
 
       // Find top 5 AFTER penalty
       const top5After = probsArray
@@ -238,7 +243,7 @@ class ModelService {
       const topP = 0.9;
       this.debug('[DEBUG] Sampling Params:', { temperature, topP });
 
-      const predictedId = this.sampleWithTopP(probabilities, topP, temperature);
+      const predictedId = this.sampleWithTopP(probsArray, topP, temperature);
       let predictedToken = this.idToToken[predictedId];
 
       this.debug('[DEBUG] Sampled ID:', predictedId, '-> Token:', predictedToken);
@@ -356,8 +361,8 @@ class ModelService {
     return chords.map((c) => this.transposeChord(c, semitones));
   }
 
-  sampleWithTopP(probabilities, topP, temperature) {
-    const probs = probabilities.arraySync();
+  /** Index sampled from `probs` after temperature scaling and nucleus (top-p) cut. */
+  sampleWithTopP(probs, topP, temperature) {
     const temp = Math.max(temperature, 0.01);
     const logits = probs.map(p => Math.log(p + 1e-10) / temp);
     const maxLogit = Math.max(...logits);

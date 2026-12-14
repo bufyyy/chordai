@@ -9,7 +9,7 @@ function Toast() {
   const { toasts, removeToast } = useStore();
 
   return (
-    <div className="fixed top-4 right-4 z-[100] flex flex-col gap-2 pointer-events-none">
+    <div className="fixed top-4 right-4 z-100 flex flex-col gap-2 pointer-events-none">
       {toasts.map((toast) => (
         <ToastItem key={toast.id} toast={toast} onClose={() => removeToast(toast.id)} />
       ))}
@@ -82,14 +82,14 @@ function ToastItem({ toast, onClose }) {
         animate-slide-in-right
       `}
     >
-      <div className="flex-shrink-0">{icons[toast.type] || icons.info}</div>
+      <div className="shrink-0">{icons[toast.type] || icons.info}</div>
       <div className="flex-1">
         {toast.title && <div className="font-semibold text-sm">{toast.title}</div>}
         <div className="text-sm font-medium">{toast.message}</div>
       </div>
       <button
         onClick={onClose}
-        className="flex-shrink-0 hover:opacity-70 transition-opacity"
+        className="shrink-0 hover:opacity-70 transition-opacity"
         aria-label="Close"
       >
         <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 20 20">

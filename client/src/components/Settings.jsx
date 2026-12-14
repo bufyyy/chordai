@@ -98,7 +98,7 @@ function Settings({ isOpen, onClose }) {
         type: 'success',
         message: 'Data exported successfully',
       });
-    } catch (error) {
+    } catch {
       addToast({
         type: 'error',
         message: 'Failed to export data',
@@ -114,7 +114,7 @@ function Settings({ isOpen, onClose }) {
     reader.onload = (e) => {
       try {
         const data = JSON.parse(e.target.result);
-        importData(data);
+        if (!importData(data)) throw new Error('Invalid backup');
         setSettings(getSettings());
         setStorageUsage(getStorageUsage());
         addToast({
@@ -122,7 +122,7 @@ function Settings({ isOpen, onClose }) {
           message: 'Data imported successfully',
         });
         setTimeout(() => window.location.reload(), 1000);
-      } catch (error) {
+      } catch {
         addToast({
           type: 'error',
           message: 'Failed to import data. Invalid file format.',
@@ -143,14 +143,14 @@ function Settings({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
+    <div className="fixed inset-0 z-150 flex items-center justify-center p-4 bg-ink/50 animate-fade-in">
       <div
         ref={dialogRef}
         tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="Settings"
-        className="outline-none bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
+        className="outline-hidden bg-white rounded-[28px] border-2 border-ink shadow-hard max-w-xl w-full max-h-[90vh] overflow-hidden flex flex-col animate-scale-in"
       >
         <div className="p-6 pb-4 flex items-center justify-between">
           <h2 className="font-display text-3xl">Settings</h2>
@@ -271,7 +271,7 @@ function SettingItem({ label, description, children }) {
         <div className="font-semibold">{label}</div>
         {description && <div className="text-sm text-ink/70 mt-0.5">{description}</div>}
       </div>
-      <div className="flex-shrink-0">{children}</div>
+      <div className="shrink-0">{children}</div>
     </div>
   );
 }

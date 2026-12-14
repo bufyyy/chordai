@@ -298,7 +298,7 @@ const InputForm = () => {
               id="octave"
               type="number"
               min="1"
-              max="7"
+              max="6"
               value={octave}
               onChange={(e) => setOctave(Number(e.target.value))}
               className="field"

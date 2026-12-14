@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi, afterEach } from 'vitest';
 import modelService from './modelService';
 
 const ROOTS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -9,6 +9,7 @@ describe('modelService chord spelling', () => {
     // Same shape as public/model/mappings.json: 84 chords plus special tokens.
     const tokens = ['<PAD>', '<START>', ...ROOTS.flatMap((r) => QUALITIES.map((q) => r + q))];
     modelService.mappings = Object.fromEntries(tokens.map((t, i) => [t, i]));
+    modelService.chords = tokens.filter((t) => !t.startsWith('<'));
   });
 
   it('transposes every vocabulary chord by every interval into the vocabulary', () => {
@@ -35,5 +36,42 @@ describe('modelService chord spelling', () => {
     expect(modelService.toVocabToken('Xyz')).toBeNull();
     expect(modelService.toVocabToken(5)).toBeNull();
     expect(modelService.toVocabToken('<PAD>')).toBeNull();
+  });
+});
+
+describe('modelService music theory', () => {
+  it('detects the tonal center, including relative minor', () => {
+    expect(modelService.detectKey(['C', 'G', 'Am', 'F'])).toBe('C Major');
+    expect(modelService.detectKey(['Am', 'F', 'C', 'G'])).toBe('A Minor');
+    expect(modelService.detectKey(['Am', 'Dm', 'E7', 'Am'])).toBe('A Minor');
+    expect(modelService.detectKey(['D', 'A', 'Bm', 'G'])).toBe('D Major');
+    expect(modelService.detectKey([])).toBe('C Major');
+  });
+
+  it('writes Roman numerals in standard notation', () => {
+    expect(modelService.chordsToRomanNumerals(['C', 'G', 'Am', 'F'], 'C Major')).toEqual(['I', 'V', 'vi', 'IV']);
+    expect(modelService.chordsToRomanNumerals(['Am', 'Dm', 'E7', 'G'], 'A Minor')).toEqual(['i', 'iv', 'V7', 'VII']);
+    expect(modelService.chordsToRomanNumerals(['Bdim', 'G7', 'Fmaj7'], 'C Major')).toEqual(['vii°', 'V7', 'IVmaj7']);
+  });
+});
+
+describe('modelService sampling', () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it('samples only inside the top-p nucleus', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    expect(modelService.sampleWithTopP([0.7, 0.2, 0.1], 0.5, 1)).toBe(0);
+    expect(modelService.sampleWithTopP([0.7, 0.2, 0.1], 1, 1)).toBe(2);
+  });
+
+  it('becomes greedy as temperature approaches zero', () => {
+    vi.spyOn(Math, 'random').mockReturnValue(0.999);
+    expect(modelService.sampleWithTopP([0.1, 0.5, 0.4], 1, 0.01)).toBe(1);
+  });
+
+  it('starts low-adventure runs on a plain triad', () => {
+    for (let i = 0; i < 50; i++) {
+      expect(modelService.getRandomStartChord(10)).toMatch(/^[A-G][#b]?m?$/);
+    }
   });
 });

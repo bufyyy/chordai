@@ -8,68 +8,19 @@ const ModelLoader = () => {
     modelLoadProgress,
     modelError,
     setModel,
-    setPreprocessor,
     setModelLoading,
     setModelLoadProgress,
     setModelError,
   } = useStore();
 
-  useEffect(() => {
-    // Prevent double loading in React StrictMode
-    let isCancelled = false;
-
-    const initModel = async () => {
-      await loadModel(isCancelled);
-    };
-
-    initModel();
-
-    return () => {
-      isCancelled = true;
-    };
-  }, []);
-
-  const loadModel = async (isCancelled = false) => {
+  // modelService.loadModel is shared and idempotent, so a StrictMode double run is harmless.
+  const loadModel = async () => {
     try {
-      // Get model service instance
-      // modelService is already the instance
-
-
-      // Check if already loaded
-      if (modelService.isLoaded) {
-        console.log('Model already loaded, skipping...');
-        setModel(modelService.model);
-        setPreprocessor(modelService.mappings);
-        setModelLoading(false);
-        return;
-      }
-
       setModelLoading(true);
-      setModelLoadProgress(0);
       setModelError(null);
-
-      setModelLoadProgress(20);
-      // Show intermediate stage for vocab loading before model completes.
-      setModelLoadProgress(50);
-
-      // Load model from local public folder (served by Vercel)
-      await modelService.loadModel();
-
-      setModelLoadProgress(90);
-      setModelLoadProgress(100);
-
-      // Save to store (skip if component unmounted in StrictMode)
-      if (isCancelled) return;
-
-      const model = modelService.model;
-      const mappings = modelService.mappings;
-
-      setModel(model);
-      setPreprocessor(mappings);
+      await modelService.loadModel((fraction) => setModelLoadProgress(Math.round(fraction * 100)));
+      setModel(modelService.model);
       setModelLoading(false);
-
-      console.log('✅ Model loaded successfully');
-
     } catch (error) {
       console.error('Error loading model:', error);
       // Nothing can be generated without the model: show the error screen with Retry.
@@ -78,20 +29,18 @@ const ModelLoader = () => {
     }
   };
 
-  const handleRetry = () => {
-    setModelError(null);
-    loadModel(false);
-  };
+  useEffect(() => {
+    loadModel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load once on mount
+  }, []);
 
   if (!isModelLoading && !modelError) {
     return null;
   }
 
   const stages = [
-    [20, 'Initializing TensorFlow.js'],
-    [50, 'Loading vocabularies'],
-    [90, 'Loading neural network'],
-    [100, 'Warming up model'],
+    [10, 'Loading TensorFlow.js'],
+    [100, 'Downloading the neural network'],
   ];
 
   return (
@@ -103,7 +52,7 @@ const ModelLoader = () => {
           <div role="alert">
             <p className="font-semibold text-cherry mb-1">The model failed to load</p>
             <p className="text-sm text-ink/80 mb-4">{modelError}</p>
-            <button onClick={handleRetry} className="btn btn-primary">
+            <button onClick={loadModel} className="btn btn-primary">
               Retry
             </button>
           </div>

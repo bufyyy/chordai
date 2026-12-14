@@ -13,6 +13,7 @@ vi.mock('../utils/storage', () => ({
   isInFavorites: vi.fn(() => false),
   removeFromFavorites: vi.fn(() => true),
   getSettings: vi.fn(() => ({ autoSaveHistory: true })),
+  STORAGE_KEYS: { SESSION: 'chordai_session' },
 }));
 
 // Mock model service
@@ -204,13 +205,9 @@ describe('ProgressionDisplay', () => {
     it('should copy progression to clipboard when copy button clicked', async () => {
       render(<ProgressionDisplay />);
 
-      // Find the copy button by its SVG icon container
-      const buttons = screen.getAllByRole('button');
-      // The copy button is the second action button
-      const copyButton = buttons.find(btn => btn.getAttribute('title')?.includes('Copy') || btn.textContent === '');
+      fireEvent.click(screen.getByRole('button', { name: 'Copy to clipboard' }));
 
-      // If we can't find by title, just verify clipboard was set up
-      expect(navigator.clipboard.writeText).toBeDefined();
+      expect(navigator.clipboard.writeText).toHaveBeenCalledWith('C - F - G - Am');
     });
 
     it('should replace a chord from picker selection', async () => {
