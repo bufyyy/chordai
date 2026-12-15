@@ -70,7 +70,7 @@ ChordAI uses an **LSTM neural network** trained on the **Chordonomicon** dataset
 - **Auto-Save History**: Progressions automatically saved to browser storage
 - **Favorites System**: Star your favorite progressions
 - **Share Links**: Copy a link that reopens the exact progression, durations and octave
-- **Export**: MIDI (with durations, tempo, playback style, bass and drums) and a printable PDF
+- **Export**: MIDI (with durations, tempo, playback style, bass and drums), a WAV recording of how it sounds, and a printable PDF
 - **Library**: Famous progressions from well-known songs to start from
 - **LocalStorage**: Everything stays on your device, and the current progression survives a reload
 

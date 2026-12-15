@@ -111,6 +111,53 @@ export function rhythmNotes(rootMidi, beats, startBeat) {
 }
 
 /**
+ * 16-bit PCM WAV bytes of an AudioBuffer, scaled so the loudest sample peaks
+ * at -1 dBFS.
+ */
+export function audioBufferToWav(buffer) {
+  const channels = Array.from({ length: buffer.numberOfChannels }, (_, c) => buffer.getChannelData(c));
+  let peak = 0;
+  for (const data of channels) for (const v of data) peak = Math.max(peak, Math.abs(v));
+  const gain = peak > 0 ? 0.89 / peak : 1;
+
+  const dataBytes = buffer.length * channels.length * 2;
+  const view = new DataView(new ArrayBuffer(44 + dataBytes));
+  const text = (offset, s) => [...s].forEach((ch, i) => view.setUint8(offset + i, ch.charCodeAt(0)));
+  text(0, 'RIFF');
+  view.setUint32(4, 36 + dataBytes, true);
+  text(8, 'WAVE');
+  text(12, 'fmt ');
+  view.setUint32(16, 16, true); // fmt chunk size
+  view.setUint16(20, 1, true); // PCM
+  view.setUint16(22, channels.length, true);
+  view.setUint32(24, buffer.sampleRate, true);
+  view.setUint32(28, buffer.sampleRate * channels.length * 2, true); // bytes per second
+  view.setUint16(32, channels.length * 2, true); // bytes per frame
+  view.setUint16(34, 16, true); // bits per sample
+  text(36, 'data');
+  view.setUint32(40, dataBytes, true);
+  let offset = 44;
+  for (let i = 0; i < buffer.length; i++) {
+    for (const data of channels) {
+      view.setInt16(offset, Math.round(Math.max(-1, Math.min(1, data[i] * gain)) * 0x7fff), true);
+      offset += 2;
+    }
+  }
+  return view.buffer;
+}
+
+function downloadBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = fileName;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/**
  * AudioEngine
  * Professional audio playback system with Tone.js
  */
@@ -132,6 +179,9 @@ export class AudioEngine {
     this.voiceLeading = true; // voice each chord close to the one before it
     this.rhythm = { metronome: false, bass: false, drums: false }; // read live while playing
     this.rhythmKit = null;
+    // Settles when no WAV render is running. While one sets up, Tone's global
+    // context is the offline one, so nothing may build or play nodes until then.
+    this.rendering = Promise.resolve();
 
     // Initialize on first user interaction
     this.initialized = false;
@@ -375,6 +425,7 @@ export class AudioEngine {
    * Change synthesizer type
    */
   async changeSynthType(type) {
+    await this.rendering;
     await this.initialize();
     await this.createSynth(type);
   }
@@ -475,6 +526,7 @@ export class AudioEngine {
    * Play a single chord
    */
   async playChord(chordName, duration = '2n', octave = 3, midiNotes = this.chordToMidi(chordName, octave)) {
+    await this.rendering;
     await this.initialize();
     const samplerReady = await this.waitForSamplerReady();
     if (this.currentSynthType === 'acoustic-piano' && !samplerReady) {
@@ -491,6 +543,7 @@ export class AudioEngine {
    * Play chord progression
    */
   async playProgression(chords, tempo = 120, loop = false, octave = 3, durations = null, style = 'chords') {
+    await this.rendering;
     await this.initialize();
     const samplerReady = await this.waitForSamplerReady();
     if (this.currentSynthType === 'acoustic-piano' && !samplerReady) {
@@ -612,24 +665,32 @@ export class AudioEngine {
    * and the bass and drums when they are switched on).
    */
   exportToMidi(chords, fileName = 'progression.mid', options = {}) {
-    try {
-      const midiData = this.createMidiData(chords, options);
-      const midiBlob = this.midiDataToBlob(midiData);
+    downloadBlob(this.midiDataToBlob(this.createMidiData(chords, options)), fileName);
+  }
 
-      // Download
-      const url = URL.createObjectURL(midiBlob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
+  /**
+   * Render one pass of the progression faster than real time and download it
+   * as a WAV file: the current instrument, voicing, style and rhythm parts,
+   * plus a few seconds for the last chord and the reverb to ring out.
+   * Normalized, so the volume slider doesn't apply. Same options as MIDI.
+   */
+  async exportToWav(chords, fileName = 'progression.wav', options = {}) {
+    const { durations = null, octave = 3, tempo = 120, style = 'chords' } = options;
+    await this.rendering;
+    const { notes, totalBeats } = this.scoreProgression(chords, octave, durations, style);
+    const beatSeconds = 60 / tempo;
+    const settings = { audioQuality: this.audioQuality, currentSynthType: this.currentSynthType, rhythm: { ...this.rhythm } };
 
-    } catch (error) {
-      console.error('Error exporting MIDI:', error);
-      throw error;
-    }
+    const render = Tone.Offline(async () => {
+      // A second engine builds the same chain inside the offline context.
+      const engine = Object.assign(new AudioEngine(), settings);
+      await engine.initialize();
+      await engine.reverb.ready;
+      notes.sort((a, b) => a.beat - b.beat).forEach((note) => engine.playNote(note, note.beat * beatSeconds, beatSeconds));
+    }, totalBeats * beatSeconds + 3);
+    this.rendering = render.catch(() => {});
+    const rendered = await render;
+    downloadBlob(new Blob([audioBufferToWav(rendered.get())], { type: 'audio/wav' }), fileName);
   }
 
   /**

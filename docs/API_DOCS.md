@@ -33,6 +33,7 @@ Octaves are scientific: the root of `chordToMidi('C', 4)` is MIDI 60 (middle C).
 | `rhythm` | `{ metronome, bass, drums }`, all off by default; read as each note sounds, so the store's `rhythm` switches them live. |
 | `scoreProgression(chords, octave, durations, style)` | Every note in beats: the keys in `style` plus the metronome, drum and bass parts. Playback and MIDI export both use it. |
 | `exportToMidi(chords, fileName, { durations, octave, tempo, style })` | Downloads a standard MIDI file: keys on channel 1, plus the bass on channel 2 and the drums on channel 10 when they are on. |
+| `exportToWav(chords, fileName, { durations, octave, tempo, style })` | Renders one pass offline (faster than real time) with the current instrument, voicing, style and rhythm parts, normalized to -1 dBFS, and downloads a 16-bit WAV. Playback started meanwhile waits for the render. |
 | `onChordChange(index)`, `onPlaybackEnd()` | Callbacks you can assign. |
 
 ## `store/useStore.js` (Zustand)

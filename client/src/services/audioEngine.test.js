@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AudioEngine, styleNotes, rhythmNotes } from './audioEngine';
+import { AudioEngine, styleNotes, rhythmNotes, audioBufferToWav } from './audioEngine';
 import mappings from '../../public/model/mappings.json';
 
 describe('AudioEngine', () => {
@@ -154,6 +154,23 @@ describe('AudioEngine', () => {
       expect(statuses(audioEngine.createMidiData(['C', 'G']))).toEqual(new Set([0x90]));
       audioEngine.rhythm = { metronome: true, bass: true, drums: true };
       expect(statuses(audioEngine.createMidiData(['C', 'G']))).toEqual(new Set([0x90, 0x91, 0x99]));
+    });
+  });
+
+  describe('WAV export', () => {
+    it('writes 16-bit PCM WAV, interleaved and peaking at -1 dBFS', () => {
+      const left = Float32Array.from([0.5, -0.25, 0]);
+      const right = Float32Array.from([0, 0.1, -0.5]);
+      const buffer = { numberOfChannels: 2, length: 3, sampleRate: 44100, getChannelData: (c) => [left, right][c] };
+      const view = new DataView(audioBufferToWav(buffer));
+      const text = (at, n) => String.fromCharCode(...new Uint8Array(view.buffer, at, n));
+
+      expect([text(0, 4), text(8, 4), text(12, 4), text(36, 4)]).toEqual(['RIFF', 'WAVE', 'fmt ', 'data']);
+      expect(view.byteLength).toBe(44 + 3 * 2 * 2);
+      expect([view.getUint16(22, true), view.getUint32(24, true), view.getUint16(34, true)]).toEqual([2, 44100, 16]);
+      const samples = Array.from({ length: 6 }, (_, i) => view.getInt16(44 + i * 2, true));
+      const top = Math.round(0.89 * 0x7fff);
+      expect(samples).toEqual([top, 0, Math.round(-0.445 * 0x7fff), Math.round(0.178 * 0x7fff), 0, -top]);
     });
   });
 

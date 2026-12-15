@@ -33,6 +33,7 @@ const ChordPlayer = () => {
   // Index of the chord last previewed via the individual-chord buttons, so the
   // keyboard lights up even when not running full playback.
   const [previewIndex, setPreviewIndex] = useState(-1);
+  const [isRendering, setIsRendering] = useState(false);
 
   useEffect(() => {
     const engine = getAudioEngine();
@@ -139,17 +140,33 @@ const ChordPlayer = () => {
     setIsLooping(newLoopState);
   };
 
+  // Exports match what plays: durations, octave, tempo and style.
+  const exportOptions = () => ({
+    durations: currentProgression.durations,
+    octave: currentProgression.metadata?.octave ?? 3,
+    tempo,
+    style: playbackStyle,
+  });
+
+  const handleExportWav = async () => {
+    if (!audioEngine || !hasChords || isRendering) return;
+    setIsRendering(true);
+    try {
+      await audioEngine.exportToWav(chords, `progression_${Date.now()}.wav`, exportOptions());
+      addToast({ type: 'success', message: 'WAV exported' });
+    } catch (error) {
+      console.error('Error exporting WAV:', error);
+      addToast({ type: 'error', message: 'Failed to export WAV file' });
+    } finally {
+      setIsRendering(false);
+    }
+  };
+
   const handleExportMidi = () => {
-    if (!audioEngine || !currentProgression || !currentProgression.chords || currentProgression.chords.length === 0) return;
+    if (!audioEngine || !hasChords) return;
 
     try {
-      const fileName = `progression_${Date.now()}.mid`;
-      audioEngine.exportToMidi(currentProgression.chords, fileName, {
-        durations: currentProgression.durations,
-        octave: currentProgression.metadata?.octave ?? 3,
-        tempo,
-        style: playbackStyle,
-      });
+      audioEngine.exportToMidi(chords, `progression_${Date.now()}.mid`, exportOptions());
       const backing = ['bass', 'drums'].filter((part) => rhythm[part]);
       addToast({
         type: 'success',
@@ -207,6 +224,7 @@ const ChordPlayer = () => {
           <div className="flex gap-3">
             <button
               onClick={isPlaying ? handleStop : handlePlay}
+              disabled={isRendering}
               className={`btn btn-primary flex-1 py-4 text-lg ${isPlaying ? 'bg-cherry text-white' : ''}`}
             >
               {isPlaying ? (
@@ -427,17 +445,29 @@ const ChordPlayer = () => {
             </div>
           </div>
 
-          <button onClick={handleExportMidi} className="btn w-full py-3">
-            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth={2}
-                d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
-              />
-            </svg>
-            Export MIDI
-          </button>
+          <div className="grid sm:grid-cols-2 gap-3">
+            {[
+              { label: 'Export MIDI', onClick: handleExportMidi, disabled: false },
+              {
+                label: isRendering ? 'Rendering audio…' : 'Export WAV',
+                onClick: handleExportWav,
+                disabled: isPlaying || isRendering,
+                title: 'Render the progression as it sounds now: instrument, style and rhythm section',
+              },
+            ].map(({ label, onClick, disabled, title }) => (
+              <button key={label} onClick={onClick} disabled={disabled} title={title} className="btn w-full py-3">
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"
+                  />
+                </svg>
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>
