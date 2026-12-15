@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach } from 'vitest';
+import { describe, it, expect, beforeAll, beforeEach, vi } from 'vitest';
 import useStore from './useStore';
 import modelService from '../services/modelService';
 
@@ -56,6 +56,43 @@ describe('useStore progression editing', () => {
     transposeProgression(-1);
     expect(progression().chords).toEqual(['B', 'G']);
     expect(progression().metadata.octave).toBe(3);
+  });
+
+  it('undoes and redoes edits, and a new edit clears redo', () => {
+    const { replaceChord, transposeProgression, undo, redo } = useStore.getState();
+    replaceChord(0, 'Dm');
+    transposeProgression(2);
+    expect(progression().chords).toEqual(['Em', 'G', 'A', 'Bm']);
+
+    undo();
+    expect(progression().chords).toEqual(['Dm', 'F', 'G', 'Am']);
+    undo();
+    expect(progression().chords).toEqual(['C', 'F', 'G', 'Am']);
+    expect(useStore.getState().detectedKey).toBe('C Major');
+
+    redo();
+    expect(progression().chords).toEqual(['Dm', 'F', 'G', 'Am']);
+    replaceChord(1, 'G');
+    expect(useStore.getState().future).toEqual([]);
+  });
+
+  it('continues the progression with the model, as one undo step', async () => {
+    const next = ['G', 'Am', 'F'];
+    const predict = vi
+      .spyOn(modelService, 'predictNextChord')
+      .mockImplementation(async () => ({ chord: next.shift(), candidates: [] }));
+
+    await useStore.getState().continueProgression(3);
+    expect(progression().chords).toEqual(['C', 'F', 'G', 'Am', 'G', 'Am', 'F']);
+    expect(progression().durations).toEqual([2, 4, 4, 8, 4, 4, 4]);
+    expect(progression().chordItemIds).toHaveLength(7);
+    expect(predict).toHaveBeenLastCalledWith(['C', 'F', 'G', 'Am', 'G', 'Am'], 'pop', 50, 'any');
+    expect(useStore.getState().isGenerating).toBe(false);
+    expect(useStore.getState().detectedKey).toBe('C Major');
+
+    useStore.getState().undo();
+    expect(progression().chords).toEqual(['C', 'F', 'G', 'Am']);
+    predict.mockRestore();
   });
 
   it('persists only the progression and form inputs', () => {

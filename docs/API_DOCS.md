@@ -24,10 +24,12 @@ Octaves are scientific: the root of `chordToMidi('C', 4)` is MIDI 60 (middle C).
 | Member | Description |
 |---|---|
 | `playProgression(chords, tempo, loop, octave = 3, durations, arpeggio)` | Plays the chords. `durations` are beats per chord (1–8). Tempo changes apply live. |
-| `playChord(chord, duration = '2n', octave = 3)` | Plays one chord. |
+| `playChord(chord, duration = '2n', octave = 3, midiNotes?)` | Plays one chord, or the given notes (e.g. its voicing). |
 | `stop()`, `toggleLoop()`, `setTempo(bpm)`, `setVolume(db)`, `setAudioQuality(q)` | Playback controls. |
 | `changeSynthType(type)` | One of `acoustic-piano`, `electric-piano`, `pad`, `synth-lead`, `organ`, `strings`, `electric`. |
 | `chordToMidi(chord, octave)` | Returns ascending MIDI notes, or `[]` for an unreadable chord. |
+| `voiceProgression(chords, octave, smooth = voiceLeading)` | MIDI notes per chord. With `smooth`, each chord takes the inversion nearest the previous one; otherwise root position. Playback and MIDI export use it. |
+| `voiceLeading` | `true` by default; the store's `voiceLeading` toggle keeps it in sync. |
 | `exportToMidi(chords, fileName, { durations, octave, tempo, arpeggio })` | Downloads a standard MIDI file. |
 | `onChordChange(index)`, `onPlaybackEnd()` | Callbacks you can assign. |
 
@@ -41,6 +43,8 @@ The current progression is `{ chords, durations, chordItemIds, metadata: { genre
 | `replaceChord(i, chord)`, `addChord(i, chord)`, `removeChord(i)`, `moveChord(from, to)` | Edits. Only vocabulary chords are accepted, at most 32. |
 | `setChordDuration(i, beats)` | Sets a chord's length, 1–8 beats. |
 | `transposeProgression(semitones)` | Transposes and moves the octave when the first chord passes C. |
+| `continueProgression(count)` | Asks the model for `count` more chords with the form's genre, section and adventure. Stops if another progression is loaded meanwhile. |
+| `undo()`, `redo()` | Step through snapshots of the progression and key (up to 50). Every action above records one, as does `saveUndoPoint()`, which generation calls first. |
 | `addToast({ type, message, duration })` | Shows a notification. |
 
 The progression, detected key and form inputs (genre, section, adventure, octave,
@@ -64,3 +68,4 @@ count) are saved to localStorage under `chordai_session`, so they survive a relo
 | `getSettings()`, `updateSetting(key, value)` | Settings: `audioQuality`, `defaultTempo`, `autoSaveHistory`, merged over the defaults. |
 | `exportAllData()`, `importData(data)` | Backup and restore. `importData` returns `false` and writes nothing if any section is malformed, and drops unknown settings. |
 | `clearAllData()`, `getStorageUsage()` | Every `chordai_*` key, including the saved session. |
+| `migrateLegacyOctaves()` | Runs at startup. History and favorites saved before 2026-12-14 used octave numbers one higher; they are shifted down once and marked `octaveFixed`. `importData` applies the same fix to old backups. |

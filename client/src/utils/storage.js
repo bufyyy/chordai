@@ -13,6 +13,38 @@ export const STORAGE_KEYS = {
 
 const MAX_HISTORY_ITEMS = 20;
 
+// Until 2026-12-14 (v1.2.0 stack upgrade) octave numbers were one higher:
+// "octave 4" played C3. Entries saved before then are shifted down once and
+// marked, so they sound where they did when they were saved.
+const SCIENTIFIC_OCTAVE_SINCE = Date.parse('2026-12-14T10:00:00Z');
+
+function fixLegacyOctave(item) {
+  const meta = item?.metadata;
+  const savedAt = Date.parse(meta?.timestamp ?? item?.addedAt);
+  if (!Number.isFinite(meta?.octave) || meta.octaveFixed || !(savedAt < SCIENTIFIC_OCTAVE_SINCE)) {
+    return item;
+  }
+  return { ...item, metadata: { ...meta, octave: Math.max(1, meta.octave - 1), octaveFixed: true } };
+}
+
+/** Rewrite saved history and favorites from before the octave change. Safe to run every start. */
+export function migrateLegacyOctaves() {
+  for (const [key, read] of [
+    [STORAGE_KEYS.HISTORY, getHistory],
+    [STORAGE_KEYS.FAVORITES, getFavorites],
+  ]) {
+    const list = read();
+    const fixed = list.map(fixLegacyOctave);
+    if (fixed.some((item, i) => item !== list[i])) {
+      try {
+        localStorage.setItem(key, JSON.stringify(fixed));
+      } catch (error) {
+        console.error('Error migrating saved octaves:', error);
+      }
+    }
+  }
+}
+
 /**
  * Save progression to history
  */
@@ -323,8 +355,8 @@ export function importData(data) {
       return false;
     }
 
-    if (history) localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history));
-    if (favorites) localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favorites));
+    if (history) localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(history.map(fixLegacyOctave)));
+    if (favorites) localStorage.setItem(STORAGE_KEYS.FAVORITES, JSON.stringify(favorites.map(fixLegacyOctave)));
     if (settings) {
       const known = Object.keys(defaults).filter((key) => typeof settings[key] === typeof defaults[key]);
       const clean = Object.fromEntries(known.map((key) => [key, settings[key]]));

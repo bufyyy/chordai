@@ -52,8 +52,11 @@ ChordAI uses an **LSTM neural network** trained on the **Chordonomicon** dataset
 - **Progressive Display**: Watch chords generate one-by-one in real-time
 - **Full-Song Mode**: Generate verse, chorus and bridge sections in one go
 - **Editing**: Replace, add, remove and transpose chords; set each chord's length in beats
+- **Continue with AI**: Let the model add 2, 4 or 8 more chords to any progression
+- **Undo / Redo**: Every edit, generation and load can be undone (Ctrl+Z, Ctrl+Shift+Z)
 - **AI Insights**: See which chords the model weighed for each step, with probabilities
 - **Playback**: Sampled grand piano and synth presets, block chords or arpeggios, loop and tempo
+- **Voice Leading**: Each chord is played in the inversion closest to the one before it (can be turned off)
 
 ### 🎛️ Sampling Controls
 
@@ -164,6 +167,7 @@ The model files are included in the repository:
 
 6. **Edit, Save & Share**
    - Click a chord to swap it, use ± to change its length, transpose with the arrows
+   - "Continue with AI" adds more chords; Ctrl+Z / Ctrl+Shift+Z undo and redo
    - Star to save as favorite; everything also lands in History
    - Copy a share link, or export MIDI / PDF
 

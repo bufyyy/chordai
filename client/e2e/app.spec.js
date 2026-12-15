@@ -32,6 +32,21 @@ test('opens a share link, transposes it and keeps it across a reload', async ({ 
   await expect(notation).toHaveText('| Ab | C# | Eb | Fm |', { timeout: 60_000 });
 });
 
+test('continues a progression with the model, then undoes and redoes it', async ({ page }) => {
+  await page.goto(shareLink({ c: ['C', 'G', 'Am', 'F'] }));
+  const notation = page.getByTestId('notation');
+  await expect(notation).toHaveText('| C | G | Am | F |', { timeout: 60_000 });
+
+  await page.getByTestId('continue-2').click();
+  await expect(notation).toHaveText(/^\| C \| G \| Am \| F( \| \S+){2} \|$/);
+  const continued = await notation.textContent();
+
+  await page.keyboard.press('Control+z');
+  await expect(notation).toHaveText('| C | G | Am | F |');
+  await page.getByRole('button', { name: 'Redo' }).click();
+  await expect(notation).toHaveText(continued);
+});
+
 test('rejects an unknown start chord without losing the progression', async ({ page }) => {
   await page.goto(shareLink({ c: ['C', 'G', 'Am', 'F'] }));
   const notation = page.getByTestId('notation');

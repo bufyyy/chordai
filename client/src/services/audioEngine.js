@@ -30,6 +30,12 @@ function noteNamesToAscendingMidi(noteNames, octave) {
   return midis.length ? midis : null;
 }
 
+/** Notes the hands must move between two voicings: each note to the nearest note of the other. */
+function voicingDistance(a, b) {
+  const reach = (from, to) => from.reduce((sum, x) => sum + Math.min(...to.map((y) => Math.abs(x - y))), 0);
+  return reach(a, b) + reach(b, a);
+}
+
 /**
  * AudioEngine
  * Professional audio playback system with Tone.js
@@ -49,6 +55,7 @@ export class AudioEngine {
     this.onPlaybackEnd = null;
     this.samplerLoaded = false;
     this.playbackStopTimeout = null;
+    this.voiceLeading = true; // voice each chord close to the one before it
 
     // Initialize on first user interaction
     this.initialized = false;
@@ -293,6 +300,35 @@ export class AudioEngine {
   }
 
   /**
+   * MIDI notes for every chord. With `smooth`, each chord takes the inversion
+   * nearest the chord before it (C F G → C, F/C, G/B), as a pianist would
+   * play it. Candidates are built from root position at `octave`, so the
+   * register stays put however long the progression is.
+   */
+  voiceProgression(chords, octave = 3, smooth = this.voiceLeading) {
+    let prev = [];
+    return chords.map((chord) => {
+      const root = this.chordToMidi(chord, octave);
+      if (!smooth || !prev.length || !root.length) return (prev = root);
+
+      let best = root;
+      let bestCost = voicingDistance(root, prev);
+      for (let k = 1; k < root.length; k++) {
+        // Inversion k: the lowest k tones go up an octave; also try it an octave down.
+        const up = [...root.slice(k), ...root.slice(0, k).map((m) => m + 12)].sort((x, y) => x - y);
+        for (const voicing of [up, up.map((m) => m - 12)]) {
+          const cost = voicingDistance(voicing, prev);
+          if (cost < bestCost) {
+            best = voicing;
+            bestCost = cost;
+          }
+        }
+      }
+      return (prev = best);
+    });
+  }
+
+  /**
    * Convert MIDI notes to frequency
    */
   midiToFrequency(midi) {
@@ -302,7 +338,7 @@ export class AudioEngine {
   /**
    * Play a single chord
    */
-  async playChord(chordName, duration = '2n', octave = 3) {
+  async playChord(chordName, duration = '2n', octave = 3, midiNotes = this.chordToMidi(chordName, octave)) {
     await this.initialize();
     const samplerReady = await this.waitForSamplerReady();
     if (this.currentSynthType === 'acoustic-piano' && !samplerReady) {
@@ -310,7 +346,6 @@ export class AudioEngine {
       throw new Error('Piano samples are not loaded yet');
     }
 
-    const midiNotes = this.chordToMidi(chordName, octave);
     const frequencies = midiNotes.map(midi => this.midiToFrequency(midi));
 
     this.synth.triggerAttackRelease(frequencies, duration);
@@ -359,13 +394,14 @@ export class AudioEngine {
       currentBeat += beats;
     }
     const totalBeats = currentBeat;
+    const voicings = this.voiceProgression(chords, octave);
 
     // Create variable-timing part (per-chord beats). Part converts event times
     // to ticks, so tempo changes mid-playback move the events; note lengths and
     // the end-of-playback timer below are therefore computed from the live BPM.
     this.sequence = new Tone.Part(
       (time, event) => {
-        const midiNotes = this.chordToMidi(event.chord, octave);
+        const midiNotes = voicings[event.index];
         const chordSeconds = (60 / Tone.getTransport().bpm.value) * event.beats;
 
         if (arpeggio && midiNotes.length > 0) {
@@ -518,12 +554,13 @@ export class AudioEngine {
     // Build absolute-tick note events across the whole progression.
     const noteEvents = []; // { tick, type: 'on' | 'off', note }
     let cursorTick = 0;
+    const voicings = this.voiceProgression(chords, octave);
 
     chords.forEach((chord, index) => {
       const rawBeats = Number(durations?.[index]);
       const beats = Number.isFinite(rawBeats) ? Math.max(1, Math.min(8, rawBeats)) : 4;
       const durationTicks = Math.round(beats * ticksPerBeat);
-      const midiNotes = this.chordToMidi(chord, octave);
+      const midiNotes = voicings[index];
 
       if (arpeggio && midiNotes.length > 0) {
         const n = midiNotes.length;

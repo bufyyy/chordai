@@ -161,6 +161,7 @@ const ChordCard = ({
 
 const ProgressionDisplay = () => {
   const {
+    model,
     currentProgression,
     detectedKey,
     currentChordIndex,
@@ -171,6 +172,11 @@ const ProgressionDisplay = () => {
     setChordDuration,
     replaceChord,
     transposeProgression,
+    continueProgression,
+    past,
+    future,
+    undo,
+    redo,
     addToast,
   } = useStore();
 
@@ -316,6 +322,14 @@ const ProgressionDisplay = () => {
     setPickerState(null);
   }, [pickerState, handleChordAdd, handleChordReplace]);
 
+  const handleContinue = async (count) => {
+    try {
+      await continueProgression(count);
+    } catch {
+      addToast({ type: 'error', message: 'Could not continue the progression. Please try again.' });
+    }
+  };
+
   const handleTranspose = (semitones) => {
     transposeProgression(semitones);
     addToast({
@@ -380,6 +394,30 @@ const ProgressionDisplay = () => {
         <h2 className="font-display text-2xl">Your progression</h2>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={undo}
+            disabled={!past.length || isGenerating}
+            className="btn px-3"
+            title="Undo (Ctrl+Z)"
+            aria-label="Undo"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3" />
+            </svg>
+          </button>
+
+          <button
+            onClick={redo}
+            disabled={!future.length || isGenerating}
+            className="btn px-3"
+            title="Redo (Ctrl+Shift+Z)"
+            aria-label="Redo"
+          >
+            <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 15l6-6m0 0l-6-6m6 6H9a6 6 0 000 12h3" />
+            </svg>
+          </button>
+
           <button
             onClick={handleToggleFavorite}
             aria-pressed={isFavorite}
@@ -570,6 +608,25 @@ const ProgressionDisplay = () => {
           <span className="text-sm">Add chord</span>
         </button>
       </div>
+
+      {model && (
+        <div className="mt-8 flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold mr-1">Continue with AI</span>
+          {[2, 4, 8].map((count) => (
+            <button
+              key={count}
+              type="button"
+              onClick={() => handleContinue(count)}
+              disabled={isGenerating || isPlaying || chords.length >= 32}
+              data-testid={`continue-${count}`}
+              title={`Let the model add ${count} more chords`}
+              className="btn px-3 py-1 text-sm"
+            >
+              +{count}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="mt-8 flex flex-wrap items-end gap-x-8 gap-y-4">
         <div>

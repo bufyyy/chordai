@@ -72,6 +72,15 @@ const ensureProgressionChordItemIds = (progression) => {
 const ensureProgressionShape = (progression) =>
   ensureProgressionChordItemIds(ensureProgressionDurations(progression));
 
+// Undo history: whole snapshots of what the editor shows.
+const UNDO_LIMIT = 50;
+const snapshot = ({ currentProgression, detectedKey }) => ({ currentProgression, detectedKey });
+// Spread into every set() that changes the progression, so the change can be undone.
+const recordUndo = (state) => ({
+  past: [...state.past, snapshot(state)].slice(-UNDO_LIMIT),
+  future: [],
+});
+
 const useStore = create(
   persist(
     (set, get) => ({
@@ -92,11 +101,14 @@ const useStore = create(
       currentProgression: null,
       isGenerating: false,
       detectedKey: null,
+      past: [], // undo stack
+      future: [], // redo stack
 
       // Audio playback state
       isPlaying: false,
       isLooping: false,
       isArpeggio: false, // play each chord as a rolled arpeggio instead of a block
+      voiceLeading: true, // each chord in the inversion closest to the previous one
       tempo: 120,
       currentChordIndex: -1,
 
@@ -150,6 +162,7 @@ const useStore = create(
           currentProgression: safeProg,
           detectedKey: modelService.detectKey(safeProg.chords),
           currentChordIndex: -1,
+          ...recordUndo(state),
           ...stopPlaybackIfActive(state),
         });
       },
@@ -174,6 +187,7 @@ const useStore = create(
             predictions: undefined,
           },
           detectedKey: modelService.detectKey(updatedChords),
+          ...recordUndo(state),
           ...stopPlaybackIfActive(state),
         });
       },
@@ -212,6 +226,7 @@ const useStore = create(
           },
           currentChordIndex: nextCurrentIndex,
           detectedKey: modelService.detectKey(updatedChords),
+          ...recordUndo(state),
           ...stopPlaybackIfActive(state),
         });
       },
@@ -253,6 +268,7 @@ const useStore = create(
           },
           currentChordIndex: nextCurrentIndex,
           detectedKey: modelService.detectKey(updatedChords),
+          ...recordUndo(state),
           ...stopPlaybackIfActive(state),
         });
       },
@@ -272,6 +288,7 @@ const useStore = create(
             ...safeProg,
             durations: updatedDurations,
           },
+          ...recordUndo(state),
           ...stopPlaybackIfActive(state),
         });
       },
@@ -326,6 +343,7 @@ const useStore = create(
           },
           currentChordIndex: nextCurrentIndex,
           detectedKey: modelService.detectKey(updatedChords),
+          ...recordUndo(state),
           ...stopPlaybackIfActive(state),
         });
       },
@@ -360,6 +378,72 @@ const useStore = create(
             metadata: { ...safeProg.metadata, octave },
           },
           detectedKey: modelService.detectKey(transposed),
+          ...recordUndo(state),
+          ...stopPlaybackIfActive(state),
+        });
+      },
+
+      // Ask the model for `count` more chords after the current ones, using the
+      // form's genre, section and adventure. One undo step. Stops early if
+      // something else replaces the progression meanwhile.
+      continueProgression: async (count) => {
+        const state = get();
+        let shown = state.currentProgression;
+        const room = MAX_PROGRESSION_CHORDS - (shown?.chords?.length ?? MAX_PROGRESSION_CHORDS);
+        if (state.isGenerating || !shown?.chords?.length || room <= 0) return;
+
+        // No key while it grows, so history doesn't save every step (as in a fresh generation).
+        set({ isGenerating: true, detectedKey: null, ...recordUndo(state), ...stopPlaybackIfActive(state) });
+        try {
+          for (let i = 0; i < Math.min(count, room); i++) {
+            const { genre, section, adventure } = get();
+            const { chord, candidates } = await modelService.predictNextChord(
+              shown.chords,
+              genre,
+              adventure,
+              section
+            );
+            if (get().currentProgression !== shown) return;
+            shown = ensureProgressionShape({
+              ...shown,
+              chords: [...shown.chords, chord],
+              durations: [...shown.durations, 4],
+              predictions: [...(shown.predictions ?? shown.chords.map(() => null)), candidates],
+            });
+            set({ currentProgression: shown });
+          }
+        } finally {
+          set(
+            get().currentProgression === shown
+              ? { isGenerating: false, detectedKey: modelService.detectKey(shown.chords) }
+              : { isGenerating: false }
+          );
+        }
+      },
+
+      // Call before generating a new progression, so it can be undone.
+      saveUndoPoint: () => set((state) => recordUndo(state)),
+
+      undo: () => {
+        const state = get();
+        if (state.isGenerating || !state.past.length) return;
+        set({
+          ...state.past.at(-1),
+          past: state.past.slice(0, -1),
+          future: [snapshot(state), ...state.future],
+          currentChordIndex: -1,
+          ...stopPlaybackIfActive(state),
+        });
+      },
+
+      redo: () => {
+        const state = get();
+        if (state.isGenerating || !state.future.length) return;
+        set({
+          ...state.future[0],
+          past: [...state.past, snapshot(state)],
+          future: state.future.slice(1),
+          currentChordIndex: -1,
           ...stopPlaybackIfActive(state),
         });
       },
@@ -370,6 +454,7 @@ const useStore = create(
       setIsPlaying: (isPlaying) => set({ isPlaying }),
       setIsLooping: (isLooping) => set({ isLooping }),
       setIsArpeggio: (isArpeggio) => set({ isArpeggio }),
+      setVoiceLeading: (voiceLeading) => set({ voiceLeading }),
       setTempo: (tempo) => set({ tempo }),
       setCurrentChordIndex: (index) => set({ currentChordIndex: index }),
 

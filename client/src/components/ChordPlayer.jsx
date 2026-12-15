@@ -5,6 +5,8 @@ import modelService from '../services/modelService';
 import { sectionStyle, sectionNameByIndex } from '../constants/songStructure';
 import PianoKeyboard from './PianoKeyboard';
 
+const EMPTY_CHORDS = [];
+
 const ChordPlayer = () => {
   const {
     currentProgression,
@@ -13,9 +15,11 @@ const ChordPlayer = () => {
     tempo,
     currentChordIndex,
     isArpeggio,
+    voiceLeading,
     setIsPlaying,
     setIsLooping,
     setIsArpeggio,
+    setVoiceLeading,
     setTempo,
     setCurrentChordIndex,
     addToast,
@@ -24,9 +28,9 @@ const ChordPlayer = () => {
   const [synthType, setSynthType] = useState('acoustic-piano');
   const [volume, setVolume] = useState(-6);
   const [audioEngine, setAudioEngine] = useState(null);
-  // Last chord previewed via the individual-chord buttons, so the keyboard
-  // lights up even when not running full playback.
-  const [previewChord, setPreviewChord] = useState(null);
+  // Index of the chord last previewed via the individual-chord buttons, so the
+  // keyboard lights up even when not running full playback.
+  const [previewIndex, setPreviewIndex] = useState(-1);
 
   useEffect(() => {
     const engine = getAudioEngine();
@@ -46,6 +50,11 @@ const ChordPlayer = () => {
       engine.stop();
     };
   }, [setCurrentChordIndex, setIsPlaying]);
+
+  // The Space shortcut and the A/B compare play through the engine too.
+  useEffect(() => {
+    getAudioEngine().voiceLeading = voiceLeading;
+  }, [voiceLeading]);
 
   const handlePlay = async () => {
     if (!audioEngine || !currentProgression || !currentProgression.chords || currentProgression.chords.length === 0) return;
@@ -80,13 +89,12 @@ const ChordPlayer = () => {
     }
   };
 
-  const handlePlayChord = async (chord) => {
+  const handlePlayChord = async (index) => {
     if (!audioEngine || isPlaying) return;
 
-    setPreviewChord(chord);
+    setPreviewIndex(index);
     try {
-      const progressionOctave = currentProgression?.metadata?.octave ?? 3;
-      await audioEngine.playChord(chord, '2n', progressionOctave);
+      await audioEngine.playChord(chords[index], '2n', keyboardOctave, voicings[index]);
     } catch (error) {
       console.error('Error playing chord:', error);
       addToast({
@@ -157,7 +165,7 @@ const ChordPlayer = () => {
     { value: 'electric', label: 'Electric' },
   ];
 
-  const chords = currentProgression?.chords || [];
+  const chords = currentProgression?.chords ?? EMPTY_CHORDS;
   const hasChords = chords.length > 0;
 
   // Resolve the section label for the chord currently playing (full-song mode).
@@ -166,18 +174,21 @@ const ChordPlayer = () => {
     currentChordIndex >= 0 ? sectionNames[currentChordIndex] : null;
   const currentSection = currentSectionName ? sectionStyle(currentSectionName) : null;
 
-  // Keyboard visualizer: show the playing chord, else the last previewed one.
+  // The notes each chord is played with (voice-led or root position).
   const keyboardOctave = currentProgression?.metadata?.octave ?? 3;
-  const keyboardChord =
-    isPlaying && currentChordIndex >= 0 ? chords[currentChordIndex] : previewChord;
-  const keyboardMidi = useMemo(() => {
-    if (!keyboardChord) return [];
-    try {
-      return getAudioEngine().chordToMidi(keyboardChord, keyboardOctave);
-    } catch {
-      return [];
-    }
-  }, [keyboardChord, keyboardOctave]);
+  const voicings = useMemo(
+    () => getAudioEngine().voiceProgression(chords, keyboardOctave, voiceLeading),
+    [chords, keyboardOctave, voiceLeading]
+  );
+  // The keyboard starts at the C below the progression's lowest note, so the
+  // inversions show where they are really played.
+  const lowestNote = Math.min(...voicings.flat());
+  const keyboardBase = Number.isFinite(lowestNote) ? Math.floor(lowestNote / 12) * 12 : (keyboardOctave + 1) * 12;
+
+  // Keyboard visualizer: show the playing chord, else the last previewed one.
+  const keyboardIndex = isPlaying && currentChordIndex >= 0 ? currentChordIndex : previewIndex;
+  const keyboardChord = chords[keyboardIndex];
+  const keyboardMidi = voicings[keyboardIndex] ?? [];
 
   return (
     <div className="panel">
@@ -253,7 +264,7 @@ const ChordPlayer = () => {
             </div>
             <div className="rounded-2xl bg-blush-soft p-3">
               <div className="max-w-md mx-auto">
-                <PianoKeyboard activeMidi={keyboardMidi} baseMidi={(keyboardOctave + 1) * 12} />
+                <PianoKeyboard activeMidi={keyboardMidi} baseMidi={keyboardBase} />
               </div>
               {!keyboardChord && (
                 <p className="text-center text-sm mt-2">
@@ -269,7 +280,7 @@ const ChordPlayer = () => {
               {chords.map((chord, index) => (
                 <button
                   key={index}
-                  onClick={() => handlePlayChord(chord)}
+                  onClick={() => handlePlayChord(index)}
                   disabled={isPlaying}
                   className={`px-4 py-3 rounded-xl border-2 border-ink font-display text-xl transition-colors hover:bg-sun disabled:cursor-not-allowed ${
                     currentChordIndex === index && isPlaying ? 'bg-flame' : 'bg-white disabled:opacity-50'
@@ -307,6 +318,19 @@ const ChordPlayer = () => {
                     </button>
                   );
                 })}
+              </div>
+              <div className="mt-3">
+                <button
+                  type="button"
+                  onClick={() => setVoiceLeading(!voiceLeading)}
+                  disabled={isPlaying}
+                  aria-pressed={voiceLeading}
+                  data-testid="voice-leading"
+                  title="Play each chord in the inversion closest to the one before it"
+                  className={`btn px-4 py-1.5 text-sm ${voiceLeading ? 'is-on' : ''}`}
+                >
+                  Smooth voice leading
+                </button>
               </div>
             </div>
 

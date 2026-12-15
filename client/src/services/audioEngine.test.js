@@ -102,6 +102,28 @@ describe('AudioEngine', () => {
     });
   });
 
+  describe('voiceProgression', () => {
+    it('moves each chord to the inversion closest to the previous one', () => {
+      expect(audioEngine.voiceProgression(['C', 'F', 'G', 'C'], 4)).toEqual([
+        [60, 64, 67], // C
+        [60, 65, 69], // F/C
+        [59, 62, 67], // G/B
+        [60, 64, 67], // C
+      ]);
+    });
+
+    it('keeps every chord tone and plays root position when turned off', () => {
+      const chords = ['Am', 'Fmaj7', 'C', 'G7', 'Bbmaj7', 'F#m7'];
+      const pitchClasses = (notes) => notes.map((n) => n % 12).sort((a, b) => a - b);
+      audioEngine.voiceProgression(chords, 3).forEach((notes, i) => {
+        expect(pitchClasses(notes), chords[i]).toEqual(pitchClasses(audioEngine.chordToMidi(chords[i], 3)));
+      });
+      expect(audioEngine.voiceProgression(chords, 3, false)).toEqual(
+        chords.map((c) => audioEngine.chordToMidi(c, 3)),
+      );
+    });
+  });
+
   describe('midiToFrequency', () => {
     it('should convert MIDI notes to frequencies', () => {
       // Middle C (C4) = MIDI 60 = 261.63 Hz (approximately)

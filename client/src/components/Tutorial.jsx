@@ -77,7 +77,7 @@ function Tutorial() {
       title: 'Save and export',
       color: 'bg-blush',
       description:
-        'Star your favorites, revisit your history, or export MIDI. Shortcuts: Space plays and stops, L opens the library, Ctrl+S opens settings.',
+        'Star your favorites, revisit your history, or export MIDI. Shortcuts: Space plays and stops, Ctrl+Z undoes, L opens the library, Ctrl+S opens settings.',
       icon: (
         <svg className="w-10 h-10" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path

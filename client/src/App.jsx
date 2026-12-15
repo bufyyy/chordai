@@ -12,7 +12,7 @@ import AdventureCompare from './components/AdventureCompare';
 import useStore from './store/useStore';
 import useKeyboardShortcuts from './hooks/useKeyboardShortcuts';
 import { getAudioEngine } from './services/audioEngine';
-import { getSettings } from './utils/storage';
+import { getSettings, migrateLegacyOctaves } from './utils/storage';
 import { decodeProgressionFromUrl } from './utils/exportUtils';
 import modelService from './services/modelService';
 
@@ -39,6 +39,8 @@ function App() {
     setGenre,
     loadProgression,
     setCurrentChordIndex,
+    undo,
+    redo,
   } = useStore();
 
   // A modal (or the chord picker) owns the keyboard and the page behind it.
@@ -47,6 +49,7 @@ function App() {
 
   // Hydrate settings on app load (e.g., default tempo)
   useEffect(() => {
+    migrateLegacyOctaves();
     const settings = getSettings();
     const engine = getAudioEngine();
 
@@ -120,6 +123,9 @@ function App() {
             { key: ' ', action: handleSpaceShortcut },
             { key: 'l', action: handleLibraryShortcut },
             { key: 's', ctrl: true, action: handleSettingsShortcut },
+            { key: 'z', ctrl: true, shift: false, action: undo },
+            { key: 'z', ctrl: true, shift: true, action: redo },
+            { key: 'y', ctrl: true, action: redo },
           ]),
       { key: 'escape', action: handleEscapeShortcut },
     ],
@@ -129,6 +135,8 @@ function App() {
       handleLibraryShortcut,
       handleSettingsShortcut,
       handleSpaceShortcut,
+      undo,
+      redo,
     ],
   );
 

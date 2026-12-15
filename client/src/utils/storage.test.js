@@ -20,6 +20,7 @@ import {
   importData,
   clearAllData,
   getStorageUsage,
+  migrateLegacyOctaves,
 } from './storage';
 
 describe('Storage Utils', () => {
@@ -384,6 +385,29 @@ describe('Storage Utils', () => {
 
       expect(getHistory()).toHaveLength(0);
       expect(getFavorites()).toHaveLength(0);
+    });
+  });
+
+  describe('Legacy octave numbers', () => {
+    it('shifts entries saved before the change down one octave, once', () => {
+      localStorage.setItem('chordai_history', JSON.stringify([
+        { chords: ['C'], metadata: { octave: 4, timestamp: '2026-12-01T00:00:00Z' } },
+        { chords: ['D'], metadata: { octave: 3, timestamp: '2026-12-15T00:00:00Z' } },
+      ]));
+      localStorage.setItem('chordai_favorites', JSON.stringify([
+        { chords: ['E'], metadata: { octave: 5 }, addedAt: '2026-11-01T00:00:00Z' },
+      ]));
+
+      migrateLegacyOctaves();
+      migrateLegacyOctaves();
+
+      expect(getHistory().map((item) => item.metadata.octave)).toEqual([3, 3]);
+      expect(getFavorites()[0].metadata.octave).toBe(4);
+    });
+
+    it('fixes old entries in an imported backup', () => {
+      importData({ favorites: [{ chords: ['C'], metadata: { octave: 4 }, addedAt: '2026-10-01T00:00:00Z' }] });
+      expect(getFavorites()[0].metadata.octave).toBe(3);
     });
   });
 

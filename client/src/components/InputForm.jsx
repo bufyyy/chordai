@@ -22,6 +22,7 @@ const InputForm = () => {
     setCurrentProgression,
     setDetectedKey,
     setIsGenerating,
+    saveUndoPoint,
     addToast,
     openAbTest,
   } = useStore();
@@ -74,6 +75,7 @@ const InputForm = () => {
     const seed = resolveSeed(adventure);
     if (!seed) return;
 
+    saveUndoPoint();
     setIsGenerating(true);
     setDetectedKey(null);
     const show = createStepWriter();
@@ -116,6 +118,7 @@ const InputForm = () => {
     const seed = resolveSeed(adventure);
     if (!seed) return;
 
+    saveUndoPoint();
     setIsGenerating(true);
     setDetectedKey(null);
     const show = createStepWriter();

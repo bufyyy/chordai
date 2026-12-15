@@ -37,7 +37,7 @@ vi.mock('../services/modelService', () => ({
 
 describe('ProgressionDisplay', () => {
   const setStoreState = (partial) => {
-    const state = { addToast: vi.fn(), ...partial };
+    const state = { addToast: vi.fn(), ...defaultStoreState, ...partial };
     useStore.mockImplementation((selector) => (selector ? selector(state) : state));
   };
 
@@ -52,6 +52,11 @@ describe('ProgressionDisplay', () => {
     setChordDuration: vi.fn(),
     replaceChord: vi.fn(),
     transposeProgression: vi.fn(),
+    continueProgression: vi.fn(),
+    past: [],
+    future: [],
+    undo: vi.fn(),
+    redo: vi.fn(),
   };
 
   beforeEach(() => {
