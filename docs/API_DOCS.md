@@ -23,14 +23,16 @@ Octaves are scientific: the root of `chordToMidi('C', 4)` is MIDI 60 (middle C).
 
 | Member | Description |
 |---|---|
-| `playProgression(chords, tempo, loop, octave = 3, durations, arpeggio)` | Plays the chords. `durations` are beats per chord (1–8). Tempo changes apply live. |
+| `playProgression(chords, tempo, loop, octave = 3, durations, style = 'chords')` | Plays the chords. `durations` are beats per chord (1–8); `style` is `chords`, `strum`, `arpeggio` or `updown`. Tempo changes apply live. |
 | `playChord(chord, duration = '2n', octave = 3, midiNotes?)` | Plays one chord, or the given notes (e.g. its voicing). |
 | `stop()`, `toggleLoop()`, `setTempo(bpm)`, `setVolume(db)`, `setAudioQuality(q)` | Playback controls. |
 | `changeSynthType(type)` | One of `acoustic-piano`, `electric-piano`, `pad`, `synth-lead`, `organ`, `strings`, `electric`. |
 | `chordToMidi(chord, octave)` | Returns ascending MIDI notes, or `[]` for an unreadable chord. |
 | `voiceProgression(chords, octave, smooth = voiceLeading)` | MIDI notes per chord. With `smooth`, each chord takes the inversion nearest the previous one; otherwise root position. Playback and MIDI export use it. |
 | `voiceLeading` | `true` by default; the store's `voiceLeading` toggle keeps it in sync. |
-| `exportToMidi(chords, fileName, { durations, octave, tempo, arpeggio })` | Downloads a standard MIDI file. |
+| `rhythm` | `{ metronome, bass, drums }`, all off by default; read as each note sounds, so the store's `rhythm` switches them live. |
+| `scoreProgression(chords, octave, durations, style)` | Every note in beats: the keys in `style` plus the metronome, drum and bass parts. Playback and MIDI export both use it. |
+| `exportToMidi(chords, fileName, { durations, octave, tempo, style })` | Downloads a standard MIDI file: keys on channel 1, plus the bass on channel 2 and the drums on channel 10 when they are on. |
 | `onChordChange(index)`, `onPlaybackEnd()` | Callbacks you can assign. |
 
 ## `store/useStore.js` (Zustand)

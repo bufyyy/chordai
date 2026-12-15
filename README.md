@@ -55,7 +55,8 @@ ChordAI uses an **LSTM neural network** trained on the **Chordonomicon** dataset
 - **Continue with AI**: Let the model add 2, 4 or 8 more chords to any progression
 - **Undo / Redo**: Every edit, generation and load can be undone (Ctrl+Z, Ctrl+Shift+Z)
 - **AI Insights**: See which chords the model weighed for each step, with probabilities
-- **Playback**: Sampled grand piano and synth presets, block chords or arpeggios, loop and tempo
+- **Playback**: Sampled grand piano and synth presets; block chords, strumming or two arpeggio patterns; loop and tempo
+- **Rhythm Section**: Drums, a root-note bass line and a metronome under the chords, switchable while playing
 - **Voice Leading**: Each chord is played in the inversion closest to the one before it (can be turned off)
 
 ### 🎛️ Sampling Controls
@@ -69,7 +70,7 @@ ChordAI uses an **LSTM neural network** trained on the **Chordonomicon** dataset
 - **Auto-Save History**: Progressions automatically saved to browser storage
 - **Favorites System**: Star your favorite progressions
 - **Share Links**: Copy a link that reopens the exact progression, durations and octave
-- **Export**: MIDI (with durations, tempo and arpeggio) and a printable PDF
+- **Export**: MIDI (with durations, tempo, playback style, bass and drums) and a printable PDF
 - **Library**: Famous progressions from well-known songs to start from
 - **LocalStorage**: Everything stays on your device, and the current progression survives a reload
 

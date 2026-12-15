@@ -107,7 +107,8 @@ const useStore = create(
       // Audio playback state
       isPlaying: false,
       isLooping: false,
-      isArpeggio: false, // play each chord as a rolled arpeggio instead of a block
+      playbackStyle: 'chords', // chords | strum | arpeggio | updown
+      rhythm: { metronome: false, bass: false, drums: false }, // backing parts under the keys
       voiceLeading: true, // each chord in the inversion closest to the previous one
       tempo: 120,
       currentChordIndex: -1,
@@ -453,7 +454,8 @@ const useStore = create(
       // Actions - Audio
       setIsPlaying: (isPlaying) => set({ isPlaying }),
       setIsLooping: (isLooping) => set({ isLooping }),
-      setIsArpeggio: (isArpeggio) => set({ isArpeggio }),
+      setPlaybackStyle: (playbackStyle) => set({ playbackStyle }),
+      toggleRhythm: (part) => set((state) => ({ rhythm: { ...state.rhythm, [part]: !state.rhythm[part] } })),
       setVoiceLeading: (voiceLeading) => set({ voiceLeading }),
       setTempo: (tempo) => set({ tempo }),
       setCurrentChordIndex: (index) => set({ currentChordIndex: index }),

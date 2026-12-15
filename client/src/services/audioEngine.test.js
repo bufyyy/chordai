@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { AudioEngine } from './audioEngine';
+import { AudioEngine, styleNotes, rhythmNotes } from './audioEngine';
 import mappings from '../../public/model/mappings.json';
 
 describe('AudioEngine', () => {
@@ -121,6 +121,39 @@ describe('AudioEngine', () => {
       expect(audioEngine.voiceProgression(chords, 3, false)).toEqual(
         chords.map((c) => audioEngine.chordToMidi(c, 3)),
       );
+    });
+  });
+
+  describe('playback styles and rhythm section', () => {
+    const triad = [60, 64, 67];
+    const pitchClasses = (notes) => [...new Set(notes.map((n) => n.note % 12))].sort((a, b) => a - b);
+
+    it('keeps every style inside the chord and on its tones', () => {
+      for (const style of ['chords', 'strum', 'arpeggio', 'updown']) {
+        const notes = styleNotes(triad, 4, style);
+        expect(pitchClasses(notes), style).toEqual([0, 4, 7]);
+        expect(notes.every((n) => n.at >= 0 && n.length > 0 && n.at + n.length <= 4 + 1e-9), style).toBe(true);
+      }
+    });
+
+    it('strums the D-DU-UDU pattern and walks up and down in eighths', () => {
+      const strumStarts = [...new Set(styleNotes(triad, 4, 'strum').map((n) => Math.floor(n.at * 2) / 2))];
+      expect(strumStarts).toEqual([0, 1, 1.5, 2.5, 3, 3.5]);
+      expect(styleNotes(triad, 4, 'updown').map((n) => n.note)).toEqual([60, 64, 67, 72, 67, 64, 60, 64]);
+    });
+
+    it('puts kick and snare on the bar and the bass on the chord root', () => {
+      const notes = rhythmNotes(60, 2, 2); // a two-beat chord on beats 3 and 4 of the bar
+      expect(notes.filter((n) => n.part === 'drums' && n.note !== 42).map((n) => n.note)).toEqual([36, 38]);
+      expect(notes.filter((n) => n.part === 'metronome').map((n) => n.note)).toEqual([79, 79]);
+      expect(notes.filter((n) => n.part === 'bass')).toEqual([expect.objectContaining({ at: 0, note: 48 })]);
+    });
+
+    it('exports bass and drums to MIDI only when they are switched on', () => {
+      const statuses = (data) => new Set([...data].filter((byte) => byte >= 0x90 && byte <= 0x9f));
+      expect(statuses(audioEngine.createMidiData(['C', 'G']))).toEqual(new Set([0x90]));
+      audioEngine.rhythm = { metronome: true, bass: true, drums: true };
+      expect(statuses(audioEngine.createMidiData(['C', 'G']))).toEqual(new Set([0x90, 0x91, 0x99]));
     });
   });
 

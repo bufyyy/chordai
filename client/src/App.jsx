@@ -30,7 +30,7 @@ function App() {
     addToast,
     isPlaying,
     isLooping,
-    isArpeggio,
+    playbackStyle,
     setIsPlaying,
     currentProgression,
     tempo,
@@ -85,7 +85,7 @@ function App() {
         isLooping,
         progressionOctave,
         currentProgression?.durations,
-        isArpeggio
+        playbackStyle
       );
     } catch (error) {
       console.error('Error playing progression (Space shortcut):', error);
@@ -96,7 +96,7 @@ function App() {
         message: 'Playback failed — audio samples may not be loaded. Try again or switch instrument.',
       });
     }
-  }, [addToast, currentProgression, isArpeggio, isLooping, isPlaying, octave, setCurrentChordIndex, setIsPlaying, tempo]);
+  }, [addToast, currentProgression, isLooping, isPlaying, octave, playbackStyle, setCurrentChordIndex, setIsPlaying, tempo]);
 
   const handleLibraryShortcut = useCallback(() => {
     setLibraryOpen(true);

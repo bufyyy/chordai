@@ -14,11 +14,13 @@ const ChordPlayer = () => {
     isLooping,
     tempo,
     currentChordIndex,
-    isArpeggio,
+    playbackStyle,
+    rhythm,
     voiceLeading,
     setIsPlaying,
     setIsLooping,
-    setIsArpeggio,
+    setPlaybackStyle,
+    toggleRhythm,
     setVoiceLeading,
     setTempo,
     setCurrentChordIndex,
@@ -52,9 +54,12 @@ const ChordPlayer = () => {
   }, [setCurrentChordIndex, setIsPlaying]);
 
   // The Space shortcut and the A/B compare play through the engine too.
+  // Rhythm parts are read as each note sounds, so they switch live.
   useEffect(() => {
-    getAudioEngine().voiceLeading = voiceLeading;
-  }, [voiceLeading]);
+    const engine = getAudioEngine();
+    engine.voiceLeading = voiceLeading;
+    engine.rhythm = rhythm;
+  }, [voiceLeading, rhythm]);
 
   const handlePlay = async () => {
     if (!audioEngine || !currentProgression || !currentProgression.chords || currentProgression.chords.length === 0) return;
@@ -68,7 +73,7 @@ const ChordPlayer = () => {
         isLooping,
         progressionOctave,
         currentProgression.durations,
-        isArpeggio
+        playbackStyle
       );
     } catch (error) {
       console.error('Error playing progression:', error);
@@ -143,11 +148,12 @@ const ChordPlayer = () => {
         durations: currentProgression.durations,
         octave: currentProgression.metadata?.octave ?? 3,
         tempo,
-        arpeggio: isArpeggio,
+        style: playbackStyle,
       });
+      const backing = ['bass', 'drums'].filter((part) => rhythm[part]);
       addToast({
         type: 'success',
-        message: isArpeggio ? 'MIDI exported (arpeggio)' : 'MIDI exported',
+        message: backing.length ? `MIDI exported with ${backing.join(' and ')}` : 'MIDI exported',
       });
     } catch (error) {
       console.error('Error exporting MIDI:', error);
@@ -295,20 +301,22 @@ const ChordPlayer = () => {
           <div className="grid sm:grid-cols-2 gap-6">
             <div>
               <span className="label">Playback style</span>
-              <div className="inline-flex rounded-full border-2 border-ink p-1">
+              <div className="inline-flex flex-wrap rounded-3xl border-2 border-ink p-1">
                 {[
-                  { value: false, label: 'Chords', hint: 'All notes together' },
-                  { value: true, label: 'Arpeggio', hint: 'Notes rolled one by one' },
+                  { value: 'chords', label: 'Chords', hint: 'All notes together' },
+                  { value: 'strum', label: 'Strum', hint: 'Down and up strums on a steady eighth-note pattern' },
+                  { value: 'arpeggio', label: 'Arpeggio', hint: 'Notes rolled upward one by one' },
+                  { value: 'updown', label: 'Up & down', hint: 'Eighth notes up the chord and back down' },
                 ].map((opt) => {
-                  const active = isArpeggio === opt.value;
+                  const active = playbackStyle === opt.value;
                   return (
                     <button
-                      key={opt.label}
+                      key={opt.value}
                       type="button"
-                      onClick={() => setIsArpeggio(opt.value)}
+                      onClick={() => setPlaybackStyle(opt.value)}
                       disabled={isPlaying}
                       aria-pressed={active}
-                      data-testid={`playback-style-${opt.label.toLowerCase()}`}
+                      data-testid={`playback-style-${opt.value}`}
                       title={opt.hint}
                       className={`px-4 py-1.5 rounded-full text-sm font-semibold transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${
                         active ? 'bg-ink text-white' : 'hover:bg-blush-soft'
@@ -349,6 +357,29 @@ const ChordPlayer = () => {
                   </button>
                 ))}
               </div>
+            </div>
+          </div>
+
+          <div>
+            <span className="label">Rhythm section</span>
+            <div className="flex flex-wrap gap-2">
+              {[
+                { part: 'drums', label: 'Drums', hint: 'Kick, snare and hi-hat' },
+                { part: 'bass', label: 'Bass', hint: 'Root notes on every other beat' },
+                { part: 'metronome', label: 'Metronome', hint: 'A click on every beat, accented on the bar' },
+              ].map(({ part, label, hint }) => (
+                <button
+                  key={part}
+                  type="button"
+                  onClick={() => toggleRhythm(part)}
+                  aria-pressed={rhythm[part]}
+                  data-testid={`rhythm-${part}`}
+                  title={hint}
+                  className={`btn px-3 py-1 text-sm ${rhythm[part] ? 'is-on' : ''}`}
+                >
+                  {label}
+                </button>
+              ))}
             </div>
           </div>
 

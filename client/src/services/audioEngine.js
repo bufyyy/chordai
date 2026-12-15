@@ -36,6 +36,80 @@ function voicingDistance(a, b) {
   return reach(a, b) + reach(b, a);
 }
 
+/** Beats a chord lasts: its saved duration clamped to 1–8, else a bar of 4. */
+function chordBeats(duration) {
+  const beats = Number(duration);
+  return Number.isFinite(beats) ? Math.max(1, Math.min(8, beats)) : 4;
+}
+
+/**
+ * The keys part of one chord in a playback style, as { at, length, note, velocity }
+ * with times in beats from the chord's start. No note rings past the chord.
+ */
+export function styleNotes(voicing, beats, style = 'chords') {
+  const n = voicing.length;
+  if (!n) return [];
+  const notes = [];
+  const add = (at, note, length, velocity = 1) =>
+    notes.push({ at, note, length: Math.min(length, beats - at), velocity, part: 'keys' });
+
+  if (style === 'strum') {
+    // Eighth-note strums on the "D - D U - U D U" pattern, repeating each bar of
+    // the chord. Down strokes roll low to high, lighter up strokes high to low;
+    // each strum rings until the next one.
+    const strums = [];
+    for (let e = 0; e < beats * 2; e++) {
+      const stroke = 'D-DU-UDU'[e % 8];
+      if (stroke !== '-') strums.push({ at: e / 2, down: stroke === 'D' });
+    }
+    strums.forEach(({ at, down }, i) => {
+      const until = strums[i + 1]?.at ?? beats;
+      (down ? voicing : [...voicing].reverse()).forEach((note, k) =>
+        add(at + k * 0.03, note, until - at - k * 0.03, down ? 1 : 0.6)
+      );
+    });
+  } else if (style === 'arpeggio') {
+    // Roll the tones upward, at least one per beat; a second pass climbs an
+    // octave so long chords keep rising. Notes overlap for a legato feel.
+    const steps = Math.max(beats, n);
+    const step = beats / steps;
+    for (let k = 0; k < steps; k++) add(k * step, voicing[k % n] + Math.min(Math.floor(k / n), 1) * 12, step * 1.8);
+  } else if (style === 'updown') {
+    // Eighth notes up through the chord and its top octave, then back down.
+    const tones = [...voicing, voicing[0] + 12];
+    const path = [...tones.keys(), ...[...tones.keys()].slice(1, -1).reverse()];
+    for (let e = 0; e < beats * 2; e++) add(e / 2, tones[path[e % path.length]], 0.75);
+  } else {
+    voicing.forEach((note) => add(0, note, beats));
+  }
+  return notes;
+}
+
+/**
+ * Metronome, drums and bass under one chord starting at progression beat
+ * `startBeat` (bars are counted from the first chord). Drum and click notes
+ * use General MIDI drum numbers: 36 kick, 38 snare, 42 closed hat.
+ */
+export function rhythmNotes(rootMidi, beats, startBeat) {
+  const notes = [];
+  let bass = rootMidi - 12;
+  while (bass < 28) bass += 12; // keep the bass at E1 or above
+  for (let b = 0; b < beats; b++) {
+    const barBeat = (startBeat + b) % 4;
+    notes.push(
+      { at: b, part: 'metronome', note: barBeat === 0 ? 84 : 79, length: 0.1, velocity: 0.8 },
+      { at: b, part: 'drums', note: barBeat % 2 ? 38 : 36, length: 0.25, velocity: 0.9 },
+      { at: b, part: 'drums', note: 42, length: 0.25, velocity: 0.5 },
+      { at: b + 0.5, part: 'drums', note: 42, length: 0.25, velocity: 0.3 }
+    );
+    // Root on the chord's first beat and every second beat after it.
+    if (b % 2 === 0 && Number.isFinite(rootMidi)) {
+      notes.push({ at: b, part: 'bass', note: bass, length: Math.min(2, beats - b) * 0.9, velocity: 0.8 });
+    }
+  }
+  return notes;
+}
+
 /**
  * AudioEngine
  * Professional audio playback system with Tone.js
@@ -56,6 +130,8 @@ export class AudioEngine {
     this.samplerLoaded = false;
     this.playbackStopTimeout = null;
     this.voiceLeading = true; // voice each chord close to the one before it
+    this.rhythm = { metronome: false, bass: false, drums: false }; // read live while playing
+    this.rhythmKit = null;
 
     // Initialize on first user interaction
     this.initialized = false;
@@ -105,6 +181,27 @@ export class AudioEngine {
       }).connect(this.reverb);
 
       this.volume = new Tone.Volume(-6).connect(this.chorus);
+
+      // Rhythm section: dry, on its own bus, built from Tone's synths (no samples).
+      this.rhythmBus = new Tone.Volume(-6).toDestination();
+      const hatFilter = new Tone.Filter(7000, 'highpass').connect(this.rhythmBus);
+      this.rhythmKit = {
+        filter: hatFilter,
+        kick: new Tone.MembraneSynth({ volume: -4, envelope: { attack: 0.001, decay: 0.35, sustain: 0 } }).connect(this.rhythmBus),
+        snare: new Tone.NoiseSynth({ volume: -12, envelope: { attack: 0.001, decay: 0.18, sustain: 0 } }).connect(this.rhythmBus),
+        hat: new Tone.NoiseSynth({ volume: -16, envelope: { attack: 0.001, decay: 0.04, sustain: 0 } }).connect(hatFilter),
+        bass: new Tone.MonoSynth({
+          volume: -13,
+          oscillator: { type: 'triangle' },
+          envelope: { attack: 0.01, decay: 0.3, sustain: 0.6, release: 0.3 },
+          filterEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.4, baseFrequency: 200, octaves: 2.5 },
+        }).connect(this.rhythmBus),
+        click: new Tone.Synth({
+          volume: -4,
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.001, decay: 0.05, sustain: 0, release: 0.02 },
+        }).connect(this.rhythmBus),
+      };
 
       // Create default synth
       await this.createSynth(this.currentSynthType);
@@ -289,6 +386,9 @@ export class AudioEngine {
     if (this.volume) {
       this.volume.volume.value = db;
     }
+    if (this.rhythmBus) {
+      this.rhythmBus.volume.value = db;
+    }
   }
 
   /**
@@ -329,6 +429,42 @@ export class AudioEngine {
   }
 
   /**
+   * Every note of the progression with times in beats (`beat`), shared by
+   * playback and MIDI export: the keys in `style` plus the metronome, drums
+   * and bass parts (callers keep the parts that are switched on). `marks`
+   * gives each chord's start and length.
+   */
+  scoreProgression(chords, octave = 3, durations = null, style = 'chords') {
+    const voicings = this.voiceProgression(chords, octave);
+    const notes = [];
+    const marks = [];
+    let beat = 0;
+    chords.forEach((chord, index) => {
+      const beats = chordBeats(durations?.[index]);
+      marks.push({ beat, beats, index });
+      const parts = [...styleNotes(voicings[index], beats, style), ...rhythmNotes(this.chordToMidi(chord, octave)[0], beats, beat)];
+      parts.forEach((n) => notes.push({ ...n, beat: beat + n.at }));
+      beat += beats;
+    });
+    return { notes, marks, totalBeats: beat };
+  }
+
+  /** Sound one score note at `time`; rhythm parts only while switched on. */
+  playNote({ part, note, length, velocity }, time, beatSeconds) {
+    const seconds = length * beatSeconds;
+    if (part === 'keys') {
+      this.synth.triggerAttackRelease(this.midiToFrequency(note), seconds, time, velocity);
+      return;
+    }
+    const kit = this.rhythmKit;
+    if (!kit || !this.rhythm[part]) return;
+    if (part === 'bass') kit.bass.triggerAttackRelease(this.midiToFrequency(note), seconds, time, velocity);
+    else if (part === 'metronome') kit.click.triggerAttackRelease(this.midiToFrequency(note), seconds, time, velocity);
+    else if (note === 36) kit.kick.triggerAttackRelease('C1', seconds, time, velocity);
+    else (note === 38 ? kit.snare : kit.hat).triggerAttackRelease(seconds, time, velocity);
+  }
+
+  /**
    * Convert MIDI notes to frequency
    */
   midiToFrequency(midi) {
@@ -354,7 +490,7 @@ export class AudioEngine {
   /**
    * Play chord progression
    */
-  async playProgression(chords, tempo = 120, loop = false, octave = 3, durations = null, arpeggio = false) {
+  async playProgression(chords, tempo = 120, loop = false, octave = 3, durations = null, style = 'chords') {
     await this.initialize();
     const samplerReady = await this.waitForSamplerReady();
     if (this.currentSynthType === 'acoustic-piano' && !samplerReady) {
@@ -374,55 +510,22 @@ export class AudioEngine {
     this.isLooping = loop;
     Tone.getTransport().bpm.value = tempo;
 
-    const safeDurations = chords.map((_, index) => {
-      const beats = Number(durations?.[index]);
-      if (!Number.isFinite(beats)) return 4;
-      return Math.max(1, Math.min(8, beats));
-    });
-
-    const events = [];
-    let currentBeat = 0;
     const secondsPerBeat = 60 / tempo;
-    for (let index = 0; index < chords.length; index++) {
-      const beats = safeDurations[index];
-      events.push({
-        time: currentBeat * secondsPerBeat,
-        chord: chords[index],
-        index,
-        beats,
-      });
-      currentBeat += beats;
-    }
-    const totalBeats = currentBeat;
-    const voicings = this.voiceProgression(chords, octave);
+    const { notes, marks, totalBeats } = this.scoreProgression(chords, octave, durations, style);
+    const events = [
+      ...marks.map((mark) => ({ ...mark, part: 'chord', time: mark.beat * secondsPerBeat })),
+      ...notes.map((note) => ({ ...note, time: note.beat * secondsPerBeat })),
+    ];
 
-    // Create variable-timing part (per-chord beats). Part converts event times
-    // to ticks, so tempo changes mid-playback move the events; note lengths and
-    // the end-of-playback timer below are therefore computed from the live BPM.
+    // Every note is its own Part event, so Stop cancels what hasn't sounded yet.
+    // Part converts event times to ticks, so tempo changes mid-playback move the
+    // events; note lengths and the end-of-playback timer use the live BPM.
     this.sequence = new Tone.Part(
       (time, event) => {
-        const midiNotes = voicings[event.index];
-        const chordSeconds = (60 / Tone.getTransport().bpm.value) * event.beats;
-
-        if (arpeggio && midiNotes.length > 0) {
-          // Roll the chord tones across its duration, ascending. At least one
-          // note per beat (and never fewer than the chord's notes), so every
-          // chord arpeggiates fully regardless of length. Notes overlap
-          // (~1.8 steps) for a legato, flowing feel; a second pass climbs an
-          // octave so longer chords keep rising rather than looping flatly.
-          const n = midiNotes.length;
-          const stepCount = Math.max(event.beats, n);
-          const stepSeconds = chordSeconds / stepCount;
-          for (let k = 0; k < stepCount; k++) {
-            const octaveLift = Math.min(Math.floor(k / n), 1) * 12;
-            const freq = this.midiToFrequency(midiNotes[k % n] + octaveLift);
-            this.synth.triggerAttackRelease(freq, stepSeconds * 1.8, time + k * stepSeconds);
-          }
-        } else {
-          // Block chord: strike all tones together, holding nearly the full
-          // beat span so there is no audible gap.
-          const frequencies = midiNotes.map(midi => this.midiToFrequency(midi));
-          this.synth.triggerAttackRelease(frequencies, chordSeconds * 0.98, time);
+        const beatSeconds = 60 / Tone.getTransport().bpm.value;
+        if (event.part !== 'chord') {
+          this.playNote(event, time, beatSeconds);
+          return;
         }
 
         // Update current chord index on the main thread
@@ -437,7 +540,7 @@ export class AudioEngine {
         // (checked again when it fires, since loop can be toggled meanwhile).
         if (event.index === chords.length - 1 && !this.isLooping) {
           clearTimeout(this.playbackStopTimeout);
-          const untilEndMs = (time - Tone.immediate() + chordSeconds) * 1000 + 500;
+          const untilEndMs = (time - Tone.immediate() + event.beats * beatSeconds) * 1000 + 500;
           this.playbackStopTimeout = setTimeout(() => {
             if (!this.isPlaying || this.isLooping) return;
             this.stop();
@@ -469,8 +572,9 @@ export class AudioEngine {
     Tone.getTransport().stop();
     Tone.getTransport().cancel();
 
+    // dispose() cancels every pending event. Part.stop() is skipped on purpose:
+    // after the transport stops it can compute a tiny negative time and throw.
     if (this.sequence) {
-      this.sequence.stop();
       this.sequence.dispose();
       this.sequence = null;
     }
@@ -503,8 +607,9 @@ export class AudioEngine {
 
   /**
    * Export progression to MIDI file.
-   * options: { durations, octave, tempo, arpeggio } so the exported file
-   * matches what the user set/heard (per-chord beats, octave, BPM, arpeggio).
+   * options: { durations, octave, tempo, style } so the exported file
+   * matches what the user set/heard (per-chord beats, octave, BPM, style,
+   * and the bass and drums when they are switched on).
    */
   exportToMidi(chords, fileName = 'progression.mid', options = {}) {
     try {
@@ -528,16 +633,12 @@ export class AudioEngine {
   }
 
   /**
-   * Create MIDI data from chords.
-   *
-   * Builds an absolute-tick note-event list (so per-chord beat durations,
-   * octave, tempo and arpeggio articulation are all honored), then emits a
-   * single MIDI track with proper delta times. Block mode strikes all chord
-   * tones together for the chord's beat span; arpeggio mode rolls them
-   * ascending across that span (mirroring playProgression).
+   * Create MIDI data from chords: one format-0 track with the keys on channel
+   * 1, the bass on channel 2 and the drums on channel 10 (the General MIDI drum
+   * channel). The metronome is left out.
    */
   createMidiData(chords, options = {}) {
-    const { durations = null, octave = 3, tempo = 120, arpeggio = false } = options;
+    const { durations = null, octave = 3, tempo = 120, style = 'chords' } = options;
 
     const ticksPerBeat = 480;
     const microsecondsPerQuarter = Math.max(1, Math.round(60000000 / (tempo || 120)));
@@ -551,39 +652,15 @@ export class AudioEngine {
       (ticksPerBeat >> 8) & 0xFF, ticksPerBeat & 0xFF, // Ticks per beat
     ];
 
-    // Build absolute-tick note events across the whole progression.
-    const noteEvents = []; // { tick, type: 'on' | 'off', note }
-    let cursorTick = 0;
-    const voicings = this.voiceProgression(chords, octave);
-
-    chords.forEach((chord, index) => {
-      const rawBeats = Number(durations?.[index]);
-      const beats = Number.isFinite(rawBeats) ? Math.max(1, Math.min(8, rawBeats)) : 4;
-      const durationTicks = Math.round(beats * ticksPerBeat);
-      const midiNotes = voicings[index];
-
-      if (arpeggio && midiNotes.length > 0) {
-        const n = midiNotes.length;
-        const stepCount = Math.max(beats, n);
-        const stepTicks = durationTicks / stepCount;
-        for (let k = 0; k < stepCount; k++) {
-          const octaveLift = Math.min(Math.floor(k / n), 1) * 12;
-          const note = midiNotes[k % n] + octaveLift;
-          const onTick = Math.round(cursorTick + k * stepTicks);
-          // ~full step, no overlap → clean, valid sequential notes
-          const offTick = Math.round(cursorTick + k * stepTicks + stepTicks * 0.98);
-          noteEvents.push({ tick: onTick, type: 'on', note });
-          noteEvents.push({ tick: offTick, type: 'off', note });
-        }
-      } else {
-        midiNotes.forEach((note) => {
-          noteEvents.push({ tick: cursorTick, type: 'on', note });
-          noteEvents.push({ tick: cursorTick + durationTicks, type: 'off', note });
-        });
-      }
-
-      cursorTick += durationTicks;
-    });
+    const channels = { keys: 0, bass: 1, drums: 9 };
+    const noteEvents = []; // { tick, type: 'on' | 'off', note, channel, velocity }
+    for (const n of this.scoreProgression(chords, octave, durations, style).notes) {
+      if (n.part !== 'keys' && (n.part === 'metronome' || !this.rhythm[n.part])) continue;
+      const channel = channels[n.part];
+      const velocity = Math.max(1, Math.min(127, Math.round(n.velocity * 100)));
+      noteEvents.push({ tick: Math.round(n.beat * ticksPerBeat), type: 'on', note: n.note, channel, velocity });
+      noteEvents.push({ tick: Math.round((n.beat + n.length) * ticksPerBeat), type: 'off', note: n.note, channel, velocity: 0x40 });
+    }
 
     // Order by time; at equal ticks emit note-offs before note-ons.
     noteEvents.sort((a, b) => a.tick - b.tick || (a.type === 'off' ? -1 : 1));
@@ -594,17 +671,17 @@ export class AudioEngine {
       0x00, 0xFF, 0x51, 0x03, // delta, meta, tempo, length
       (microsecondsPerQuarter >> 16) & 0xFF,
       (microsecondsPerQuarter >> 8) & 0xFF,
-      microsecondsPerQuarter & 0xFF
+      microsecondsPerQuarter & 0xFF,
+      0x00, 0xC1, 33 // channel 2: Electric Bass (finger)
     );
 
     let lastTick = 0;
     for (const ev of noteEvents) {
       const delta = Math.max(0, ev.tick - lastTick);
       lastTick = ev.tick;
-      const status = ev.type === 'on' ? 0x90 : 0x80;
-      const velocity = ev.type === 'on' ? 0x64 : 0x40;
+      const status = (ev.type === 'on' ? 0x90 : 0x80) | ev.channel;
       const note = Math.max(0, Math.min(127, ev.note));
-      events.push(...this.encodeVariableLength(delta), status, note, velocity);
+      events.push(...this.encodeVariableLength(delta), status, note, ev.velocity);
     }
 
     // End of track
@@ -668,6 +745,9 @@ export class AudioEngine {
     if (this.reverb) this.reverb.dispose();
     if (this.chorus) this.chorus.dispose();
     if (this.volume) this.volume.dispose();
+    if (this.rhythmKit) Object.values(this.rhythmKit).forEach((node) => node.dispose());
+    if (this.rhythmBus) this.rhythmBus.dispose();
+    this.rhythmKit = null;
 
     this.initialized = false;
   }
